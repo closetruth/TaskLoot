@@ -140,8 +140,19 @@ def _wait_result(dlg: SlotMachineDialog, timeout_ms: int = 12000) -> None:
         waited += 100
 
 
+def _fast_forward_spin(dlg: SlotMachineDialog) -> None:
+    """跳过起步加速段：把三轴置为满速并解锁「停」（测试不必真等 4 秒）。"""
+    from src.ui.slot_machine import _SPIN_ACCEL_MS
+
+    for reel in dlg._reels:
+        reel._spin_elapsed_ms = _SPIN_ACCEL_MS
+        reel._speed_scale = 1.0
+    dlg._on_spin_up()
+
+
 def _stop_and_wait(dlg: SlotMachineDialog, timeout_ms: int = 12000) -> None:
     """按下停轴再等揭晓（默认不自动停，测试需要主动触发）。"""
+    _fast_forward_spin(dlg)
     dlg._press_stop()
     _wait_result(dlg, timeout_ms)
 
@@ -267,15 +278,18 @@ class SlowdownTests(unittest.TestCase):
 
     def test_stop_reserves_braking_distance(self):
         """停点必须留出减速距离，否则来不及减速（观感仍是骤停）。"""
-        from src.ui.slot_machine import _REEL_STOP_MS, _ReelWidget, _stop_min_dist
+        from src.ui.slot_machine import _REEL_STOP_MS, _TICK_MS, _ReelWidget, _stop_min_dist
 
-        need = _stop_min_dist(_REEL_STOP_MS[0])
         for start in range(0, 22):
             for symbol in range(4):
                 reel = _ReelWidget()
                 reel._offset = float(start)
                 reel.start_spin()
                 reel.stop_at(symbol)
+                # 距离按「按停那一帧的实际速度」反推，低速按停时同步缩短。
+                need = _stop_min_dist(
+                    _REEL_STOP_MS[0], reel._stop_v0 * (1000.0 / _TICK_MS)
+                )
                 self.assertGreaterEqual(
                     reel._target - reel._offset, need,
                     f"起点{start} 停{symbol}：距离不足减速所需",
@@ -379,7 +393,8 @@ class SlotMachineDialogTests(_SfxInjection):
         dlg = _make_dialog(Reward(), result=(1, 3, 1))
         got: list[SlotPrizes] = []
         dlg.prize_decided.connect(got.append)
-        _pump(200)
+        _fast_forward_spin(dlg)
+        _pump(100)
         self.assertFalse(dlg._reels[0].is_stopped(), "测试前提：尚在转动")
         dlg._stop_btn.click()
         _app.processEvents()
@@ -405,7 +420,8 @@ class SlotMachineDialogTests(_SfxInjection):
 
     def test_manual_stop_via_space_key(self):
         dlg = _make_dialog(Reward(), result=(0, 0, 0))
-        _pump(200)
+        _fast_forward_spin(dlg)
+        _pump(100)
         QTest.keyClick(dlg, Qt.Key_Space)
         _app.processEvents()
         self.assertTrue(dlg._reels[0].is_stopping())
@@ -424,7 +440,8 @@ class SlotMachineDialogTests(_SfxInjection):
     def test_manual_stop_twice_is_safe(self):
         """连按两次不应报错或改变结果。"""
         dlg = _make_dialog(Reward(), result=(1, 1, 0))
-        _pump(200)
+        _fast_forward_spin(dlg)
+        _pump(100)
         dlg._press_stop()
         dlg._press_stop()
         _app.processEvents()
@@ -449,6 +466,33 @@ class SlotMachineDialogTests(_SfxInjection):
         dlg = _make_dialog(Reward(), result=(0, 0, 0))
         self.assertTrue(dlg._stop_timers, "应有兜底计时器")
         self.assertTrue(any(t.isActive() for t in dlg._stop_timers))
+        dlg.close()
+
+    def test_stop_locked_until_full_speed(self):
+        """起步加速段未走完不能按停：按钮禁用、按停/空格均无效。"""
+        from src.ui.slot_machine import _SPIN_ACCEL_MS
+
+        dlg = _make_dialog(Reward(), result=(0, 0, 0))
+        self.assertFalse(dlg._stop_ready, "刚开转时应处于加速段")
+        self.assertFalse(dlg._stop_btn.isEnabled(), "加速段「停」按钮应禁用")
+        for reel in dlg._reels:
+            self.assertFalse(reel.is_at_full_speed(), "刚开转时尚未到满速")
+        dlg._press_stop()
+        QTest.keyClick(dlg, Qt.Key_Space)
+        _app.processEvents()
+        for reel in dlg._reels:
+            self.assertFalse(reel.is_stopping(), "加速段按停应无效")
+        # 真等加速段结束，确认解锁
+        waited = 0
+        while not dlg._stop_ready and waited < _SPIN_ACCEL_MS + 1000:
+            _pump(100)
+            waited += 100
+        self.assertTrue(dlg._stop_ready, "加速结束后应解锁")
+        self.assertTrue(dlg._stop_btn.isEnabled(), "加速结束后「停」按钮应可用")
+        dlg._press_stop()
+        self.assertTrue(dlg._reels[0].is_stopping(), "满速后按停应立即起刹")
+        _wait_result(dlg)
+        self.assertEqual([r.center_symbol() for r in dlg._reels], [0, 0, 0])
         dlg.close()
 
     def test_near_miss_grazes_payline(self):

@@ -168,7 +168,7 @@ _LETTER_RARITY_NAMES = ("普通", "罕见", "稀有", "史诗", "传奇")
 _LETTER_RARITY_COLORS = ("#c8c0b4", "#7dcc96", "#7aa2ff", "#c9a0ff", "#ffd56a")
 
 _TICK_MS = 16             # 60fps 连续滚动
-_SPIN_CELLS_PER_SEC = 18.0  # 匀速滚动速度（格/秒）
+_SPIN_CELLS_PER_SEC = 18.0  # 满速滚动速度（格/秒），加速段升到它、刹车段从它回落
 _AUTO_STOP_FALLBACK_MS = 30000  # 不按「停」时的兜底：30 秒自动停轴，防止模态卡死
 _REEL_W = 76
 _REEL_H = 108
@@ -195,7 +195,14 @@ _SUSPENSE_STOP_SCALE = {
     _SYM_COIN:    1.15,
     _SYM_LETTER:  1.15,
 }
-_NORMAL_STEP = _SPIN_CELLS_PER_SEC * _TICK_MS / 1000.0  # 匀速每帧步长
+_NORMAL_STEP = _SPIN_CELLS_PER_SEC * _TICK_MS / 1000.0  # 满速每帧步长
+# 起步加速段：与减速段同一套节奏（第一轴 4s），速度按 S 曲线（3t²-2t³）
+# 从 0 平滑升到满速。两端导数为 0，没有"突然开始/突然到顶"的硬拐点，
+# 观感与减速段对称：慢慢起转 → 匀速 → 慢慢刹停。
+_SPIN_ACCEL_MS = _REEL_STOP_MS[0]
+# 加速途中按「停」时刹车起始速度的下限（占满速比例）：
+# 加速刚开始就按停不会有速度可减，兜一个低速下限，避免刹车从 0 起步卡死。
+_SPIN_ACCEL_MIN_V0 = 0.35
 # 减速段过格声的速度阈值（格/帧）：低于此值相邻两声才能分开听。
 # 0.11 格/帧 ≈ 6.9 格/秒；高于它时 18 格/秒的敲击会糊成嗡鸣。
 _TICK_SOUND_STEP = 0.11
@@ -258,9 +265,9 @@ def _stop_duration_ms(reel_index: int, suspense_sym: Optional[int]) -> float:
     return base * _SUSPENSE_STOP_SCALE.get(suspense_sym, 1.0)
 
 
-def _stop_min_dist(duration_ms: float) -> float:
-    """从匀速刹停所需的最小距离（格）：恒减速度下 D = v0 * T / 2。"""
-    return _SPIN_CELLS_PER_SEC * (duration_ms / 1000.0) / 2.0
+def _stop_min_dist(duration_ms: float, v0_per_sec: float = _SPIN_CELLS_PER_SEC) -> float:
+    """从给定起始速度（格/秒）刹停所需的最小距离（格）：D = v0 * T / 2。"""
+    return v0_per_sec * (duration_ms / 1000.0) / 2.0
 
 
 def _blend(a: QColor, b: QColor, t: float) -> QColor:
@@ -419,10 +426,10 @@ def _get_sfx():
 
 
 class _ReelWidget(QWidget):
-    """单轴转轮：60fps 浮点连续滚动，阻尼式减速停稳在目标符号上。"""
+    """单轴转轮：60fps 浮点连续滚动，起步由 0 加速到满速，按停后阻尼减速落定。"""
 
     stopped = Signal()
-    # 减速段过格：每秒 ≤7 格时才 emit，此时相邻两声能分开听（见 _TICK_SOUND_STEP）。
+    # 过格声：加速/减速段每秒 ≤7 格时才 emit，此时相邻两声能分开听（见 _TICK_SOUND_STEP）。
     cell_crossed = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -443,6 +450,9 @@ class _ReelWidget(QWidget):
         self._stop_ms: float = _REEL_STOP_MS[0]
         self._stop_dist: float = 0.0
         self._stop_pow: float = 0.5
+        self._stop_v0: float = _NORMAL_STEP  # 刹车起始速度（格/帧）
+        self._spin_elapsed_ms: float = _SPIN_ACCEL_MS  # 起步加速已走过的时长
+        self._speed_scale: float = 1.0       # 当前速度占满速比例 0..1
 
     def start_spin(self) -> None:
         self._target = None
@@ -457,6 +467,10 @@ class _ReelWidget(QWidget):
         self._stop_ms = _REEL_STOP_MS[0]
         self._stop_dist = 0.0
         self._stop_pow = 0.5
+        self._stop_v0 = _NORMAL_STEP
+        # 起步：速度从 0 开始，在 _SPIN_ACCEL_MS 内平滑升到满速。
+        self._spin_elapsed_ms = 0.0
+        self._speed_scale = 0.0
         self._timer.setInterval(_TICK_MS)
         self._timer.start()
 
@@ -471,7 +485,8 @@ class _ReelWidget(QWidget):
         """从当前 offset 往后找 symbol 格作为停点（整格对齐），并预留减速距离。
 
         duration_ms 决定整段落定耗时（默认按轴序号 4s/5s/6s，悬念轴再放大），
-        停点距离由时长反推（恒减速度 D = v0*T/2），因此时长精确、速度连续。
+        停点距离按满速反推（恒减速度 D = v_max*T/2），预留足够刹车空间；
+        刹车实际从按停时的速度起算（见 _stop_v0），因此时长精确、速度连续。
         查找优先级：带 graze 且够远 → 带 graze（保近失画面）→ 够远 → 最近一格。
         graze 给定时优先选一格使 graze 显示在赔付线正上方
         （屏幕上格 = strip[offset+1]）——真机的"擦线而过"近失画面。
@@ -484,7 +499,15 @@ class _ReelWidget(QWidget):
             else _stop_duration_ms(0, suspense_sym)
         )
         base = math.ceil(self._offset)
-        min_dist = int(math.ceil(_stop_min_dist(self._stop_ms)))
+        # 刹车从「按停这一帧的实际速度」接续：已加速到满速时等于满速，
+        # 加速途中按停时取当前速度（不低于下限），避免按停瞬间速度突跳。
+        self._stop_v0 = max(
+            _NORMAL_STEP * max(self._speed_scale, _SPIN_ACCEL_MIN_V0), 1e-6
+        )
+        v0_per_sec = self._stop_v0 * (1000.0 / _TICK_MS)
+        # 最小减速距离按「实际起始速度」反推（D = v0*T/2）：
+        # 低速按停时距离同步缩短，才能按时长精确停住，不会滑过头。
+        min_dist = int(math.ceil(_stop_min_dist(self._stop_ms, v0_per_sec)))
         graze_want = graze if (graze is not None and graze != symbol) else None
 
         def find(want_graze: Optional[int], min_step: int) -> Optional[float]:
@@ -520,12 +543,18 @@ class _ReelWidget(QWidget):
         self._target = target
         # 由「实际距离 + 目标时长」反解速度曲线指数 p：
         # v(r) = v0 * (r/D)^p，落定耗时 T = D / (v0 * (1-p))，令其等于 _stop_ms。
+        # 注意单位：_stop_v0 是「格/帧」，需先换算成「格/秒」再乘秒数，
+        # 否则 ratio 会被放大 62.5 倍、p 被钳到下限，减速段退化成"满速硬停"。
         self._stop_dist = max(1e-6, target - self._offset)
-        ratio = self._stop_dist / (_SPIN_CELLS_PER_SEC * self._stop_ms / 1000.0)
+        ratio = self._stop_dist / (v0_per_sec * self._stop_ms / 1000.0)
         self._stop_pow = max(0.05, min(0.75, 1.0 - ratio))
 
     def is_stopped(self) -> bool:
         return self._stopped
+
+    def is_at_full_speed(self) -> bool:
+        """起步加速段已走完、处于满速匀速（此时才允许按停）。"""
+        return self._target is None and self._spin_elapsed_ms >= _SPIN_ACCEL_MS
 
     def is_stopping(self) -> bool:
         """已设停点、正在滑行但尚未停稳。"""
@@ -627,7 +656,21 @@ class _ReelWidget(QWidget):
 
     def _on_tick(self) -> None:
         if self._target is None:
-            self._offset += _NORMAL_STEP
+            # 起步加速段：速度按 S 曲线（3t²-2t³）从 0 升到满速。
+            # 起步与到顶两端导数为 0，没有"突然开始/突然到顶"的硬拐点。
+            if self._spin_elapsed_ms < _SPIN_ACCEL_MS:
+                self._spin_elapsed_ms = min(
+                    _SPIN_ACCEL_MS, self._spin_elapsed_ms + _TICK_MS
+                )
+                t = self._spin_elapsed_ms / _SPIN_ACCEL_MS
+                self._speed_scale = t * t * (3.0 - 2.0 * t)
+            else:
+                self._speed_scale = 1.0
+            step = _NORMAL_STEP * self._speed_scale
+            prev_cell = int(self._offset)
+            self._offset += step
+            if step < _TICK_SOUND_STEP and int(self._offset) != prev_cell:
+                self.cell_crossed.emit()
             self.update()
             return
         remaining = self._target - self._offset
@@ -648,16 +691,16 @@ class _ReelWidget(QWidget):
     def _step_for_remaining(self, remaining: float) -> float:
         """轻尾减速曲线：v(r) = v0 * (r/D)^p，末端长时间爬行才落定。
 
-        r=D 处速度恰为滚动速度（无缝衔接，不跳变），随后随剩余距离单调收敛；
+        r=D 处速度恰为按停时的实际速度（无缝衔接，不跳变），随后随剩余距离单调收敛；
         p 由「距离 + 目标时长」反解（见 stop_at），因此整段耗时精确等于时长。
         p=0.5 时等价恒减速度（v ∝ √r）；p 越小尾巴越长、越"绵"。
         """
         dist = self._stop_dist
         if dist <= 0.0 or remaining >= dist:
-            return _NORMAL_STEP
+            return self._stop_v0
         if remaining <= 0.0:
             return 0.0
-        return _NORMAL_STEP * (remaining / dist) ** self._stop_pow
+        return self._stop_v0 * (remaining / dist) ** self._stop_pow
 
     def _halt(self) -> None:
         self._offset = float(self._target)
@@ -782,6 +825,7 @@ class SlotMachineDialog(QDialog):
         self._reveal_timer: Optional[QTimer] = None
         self._blink_timer: Optional[QTimer] = None
         self._blink_left = 0
+        self._stop_ready = False   # 三轴到满速后才允许按「停」
 
         self.setWindowTitle(window_title("老虎机奖励"))
         self.setWindowFlags(
@@ -869,8 +913,11 @@ class SlotMachineDialog(QDialog):
 
         同时起刹更像真机"三个刹车片一起压下"，减速区不同则落定时间自然错开；
         第三轴在悬念场景下走更宽的减速区，保留"慢慢停"的紧张感。
+
+        起步加速段未走完（还没到满速）时按停无效——按钮也是禁用态，
+        这样"由慢到快"的起转过程必须完整播完，才允许刹车。
         """
-        if self._finalized or self._result_shown:
+        if self._finalized or self._result_shown or not self._stop_ready:
             return
         for timer in self._stop_timers:
             timer.stop()
@@ -911,6 +958,15 @@ class SlotMachineDialog(QDialog):
             reel.start_spin()
         self._stopped_count = 0
         self._stop_timers.clear()
+        # 起步加速段内禁止按停：按钮禁用，空格也无效（见 _press_stop）。
+        self._stop_ready = False
+        self._stop_btn.setEnabled(False)
+        self._stop_btn.setToolTip("转轮达到最高速后可停")
+        spin_up = QTimer(self)
+        spin_up.setSingleShot(True)
+        spin_up.timeout.connect(self._on_spin_up)
+        spin_up.start(int(_SPIN_ACCEL_MS))
+        self._stop_timers.append(spin_up)
         # 不自动停轴：等玩家按「停」/空格；超过兜底时长仍未按则自动停，
         # 防止模态弹窗无限卡住主界面。
         fallback = QTimer(self)
@@ -918,6 +974,14 @@ class SlotMachineDialog(QDialog):
         fallback.timeout.connect(self._press_stop)
         fallback.start(_AUTO_STOP_FALLBACK_MS)
         self._stop_timers.append(fallback)
+
+    def _on_spin_up(self) -> None:
+        """三轴加速到满速：解锁「停」按钮。"""
+        self._stop_ready = True
+        if self._finalized or self._result_shown:
+            return
+        self._stop_btn.setEnabled(True)
+        self._stop_btn.setToolTip("手动停轴（空格）")
 
     def _on_reel_cell_tick(self) -> None:
         """减速段每过一格一声轻卡榫：三轴同时减速，天然形成交错的"哒哒"。"""
