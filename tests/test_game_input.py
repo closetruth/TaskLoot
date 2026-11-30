@@ -20,6 +20,9 @@ from games.word_arena import (
     LIFE_GOLD_COST,
     MAX_LIVES,
     MAX_TEAM,
+    SKILL_BY_STAR,
+    SKILL_GROWTH,
+    SKILL_STAR_NOTE,
     ShopSlot,
     Unit,
     WordArenaGame,
@@ -36,6 +39,7 @@ from games.word_arena import (
     occupied_behind,
     printed_atk,
     printed_hp,
+    skill_desc,
     unit_from_dict,
     unit_to_dict,
 )
@@ -779,6 +783,215 @@ class WordArenaSynergyGrowthTests(unittest.TestCase):
             "cron", "restore", "mutex", "watch", "sigkill",
         ):
             self.assertIn(key, by_skill, key)
+
+
+def _all_events(events):
+    """拍内技能事件会嵌在 clash 的 after/hits/blocks 里，这里统一摊平。"""
+    out = []
+    for ev in events:
+        out.append(ev)
+        for key in ("hits", "blocks", "after"):
+            out.extend(ev.get(key) or [])
+    return out
+
+
+class WordArenaSkillStarTests(unittest.TestCase):
+    """升星成长：★1 与旧实现逐值一致，★2/★3 逐级强化。"""
+
+    def setUp(self):
+        self.game = WordArenaGame(_session())
+
+    def _spec(self, skill: str):
+        return next(w for w in WORDS if w.skill == skill)
+
+    def _unit(self, skill: str, star: int, atk: int = 2, hp: int = 20) -> Unit:
+        u = Unit.from_spec(self._spec(skill), star)
+        u.atk, u.hp, u.max_hp = atk, hp, hp
+        return u
+
+    def test_star1_matches_legacy_int_values(self):
+        """★1 必须是旧硬编码值，否则低星平衡被改。"""
+        cases = {
+            ("kernel", "atk"): 4,
+            ("memory", "hp"): 2,
+            ("server", "hp"): 3,
+            ("java", "dmg"): 1,
+            ("mybatis", "dmg"): 2,
+            ("api", "atk"): 2,
+            ("git", "atk"): 2,
+            ("stack", "stacks"): 3,
+            ("sentinel", "charges"): 2,
+            ("tomcat", "charges"): 2,
+            ("encrypt", "charges"): 2,
+            ("handshake", "charges"): 3,
+            ("firewall", "armor"): 2,
+            ("wrapper", "armor"): 1,
+            ("mutex", "lock_hp"): 1,
+            ("restore", "revive_hp"): 1,
+            ("sigkill", "threshold"): 3,
+            ("gpu", "threshold"): 5,
+            ("assert", "threshold"): 3,
+            ("bug", "stat"): 1,
+            ("cookie", "mult"): 2,
+            ("replica", "stat"): 1,
+            ("docker", "count"): 1,
+            ("queue", "waves"): 1,
+            ("pipeline", "count"): 1,
+        }
+        for (skill, key), want in cases.items():
+            self.assertEqual(self._unit(skill, 1).sp_int(key), want, f"{skill}.{key} ★1")
+
+    def test_star1_matches_legacy_ratios(self):
+        want = {
+            "backup": 0.5, "file": 0.5, "concurrency": 0.5, "sharding": 0.5,
+            "jvm": 0.5, "micro": 0.5, "cluster": 0.25, "kubernetes": 0.25,
+            "persist": 1.0 / 3.0,
+        }
+        for skill, frac in want.items():
+            self.assertAlmostEqual(self._unit(skill, 1).sp_frac(), frac, places=6, msg=skill)
+
+    def test_star3_int_values(self):
+        cases = {
+            ("kernel", "atk"): 8,
+            ("memory", "hp"): 6,
+            ("server", "hp"): 7,
+            ("java", "dmg"): 3,
+            ("mybatis", "dmg"): 4,
+            ("git", "atk"): 4,
+            ("stack", "stacks"): 5,
+            ("sentinel", "charges"): 4,
+            ("tomcat", "charges"): 4,
+            ("handshake", "charges"): 5,
+            ("firewall", "armor"): 4,
+            ("sigkill", "threshold"): 5,
+            ("gpu", "threshold"): 3,
+            ("bug", "stat"): 3,
+            ("cookie", "mult"): 4,
+            ("replica", "stat"): 3,
+            ("docker", "count"): 2,
+            ("queue", "waves"): 2,
+            ("pipeline", "count"): 2,
+        }
+        for (skill, key), want in cases.items():
+            self.assertEqual(self._unit(skill, 3).sp_int(key), want, f"{skill}.{key} ★3")
+
+    def test_star3_ratios(self):
+        want = {
+            "backup": 1.0, "file": 1.0, "concurrency": 1.0, "sharding": 1.0,
+            "jvm": 0.7, "micro": 0.7, "cluster": 0.5, "kubernetes": 0.5,
+            "persist": 2.0 / 3.0,
+        }
+        for skill, frac in want.items():
+            self.assertAlmostEqual(self._unit(skill, 3).sp_frac(), frac, places=6, msg=skill)
+
+    def test_every_growth_skill_exists_and_grows(self):
+        """配置表里的技能必须真实存在，且 ★1→★3 的数值不变差。"""
+        by_skill = {w.skill: w for w in WORDS}
+        for skill in list(SKILL_GROWTH) + list(SKILL_BY_STAR):
+            self.assertIn(skill, by_skill, f"成长表里的 {skill} 没有对应棋子")
+            u1 = self._unit(skill, 1)
+            u3 = self._unit(skill, 3)
+            keys = set(SKILL_GROWTH.get(skill, {})) | set(SKILL_BY_STAR.get(skill, {}).get(3, {}))
+            for key in keys:
+                if key == "den":
+                    continue
+                if key == "num":
+                    self.assertGreaterEqual(u3.sp_frac(), u1.sp_frac(), f"{skill} 比例未成长")
+                    continue
+                a, b = u1.sp(key), u3.sp(key)
+                if key == "threshold" and skill == "gpu":
+                    self.assertLessEqual(b, a, f"{skill}.threshold 应随星级降低")
+                else:
+                    self.assertGreaterEqual(b, a, f"{skill}.{key} 未随星级成长")
+
+    def test_every_skill_has_star_note(self):
+        """84 个技能都必须有升星提示，否则升星后说明不会变化。"""
+        for w in WORDS:
+            self.assertIn(w.skill, SKILL_STAR_NOTE, f"{w.word} 缺少升星提示")
+            note = SKILL_STAR_NOTE[w.skill]
+            self.assertTrue(set(note) <= {2, 3}, f"{w.skill} 提示只该出现在 ★2/★3")
+
+    def test_skill_desc_star1_keeps_original_text(self):
+        for w in WORDS:
+            u = Unit.from_spec(w)
+            self.assertEqual(skill_desc(u), w.skill_cn, f"{w.word} ★1 说明被改动")
+
+    def test_skill_desc_appends_note_on_upgrade(self):
+        u = Unit.from_spec(self._spec("kernel"), 2)
+        text = skill_desc(u)
+        self.assertTrue(text.startswith(u.skill_cn))
+        self.assertIn("★2", text)
+        self.assertIn("+6", text)
+
+    def test_kernel_star3_grants_eight_atk(self):
+        g = self.game
+        g._click_start_game()
+        u = self._unit("kernel", 3, atk=2, hp=20)
+        g.team[0] = u
+        g.enemy_team = [_plain(WORDS[2], 1, 20)]
+        g._start_battle()
+        ev = next(e for e in g.battle_events if e.get("type") == "skill" and "核心强化" in e.get("msg", ""))
+        slot0 = next(s for s in ev["stats"] if s["side"] == "p" and s["slot"] == 0)
+        self.assertEqual(slot0["buffed_atk"], 8)
+
+    def test_sentinel_star3_blocks_four_hits(self):
+        g = self.game
+        g._click_start_game()
+        sn = self._unit("sentinel", 3, atk=4, hp=80)
+        g.team[0] = sn
+        g.enemy_team = [_plain(WORDS[1], 3, 40)]
+        g._start_battle()
+        incoming = []
+        for ev in _clashes(g.battle_events):
+            for b in ev.get("blocks") or []:
+                if b.get("target_side") == "p" and b.get("target_slot") == 0:
+                    incoming.append("block")
+            for h in ev.get("hits") or []:
+                if h.get("target_side") == "p" and h.get("target_slot") == 0:
+                    incoming.append("hit")
+        self.assertGreaterEqual(len(incoming), 4)
+        self.assertEqual(incoming[:4], ["block"] * 4)
+
+    def test_backup_star3_revives_full_hp(self):
+        g = self.game
+        g._click_start_game()
+        bk = self._unit("backup", 3, atk=1, hp=20)
+        g.team[0] = bk
+        g.enemy_team = [_plain(WORDS[1], 9, 40)]
+        g._start_battle()
+        ev = next(e for e in _all_events(g.battle_events)
+                  if e.get("type") == "skill" and "容灾：" in e.get("msg", ""))
+        self.assertIn("以 20 血复活", ev["msg"])
+
+    def test_bug_star3_spawns_bigger_bee(self):
+        g = self.game
+        g._click_start_game()
+        bg = self._unit("bug", 3, atk=1, hp=1)
+        g.team[0] = bg
+        g.enemy_team = [_plain(WORDS[1], 5, 40)]
+        g._start_battle()
+        ev = next(e for e in _all_events(g.battle_events)
+                  if e.get("type") == "spawn" and "小虫子" in e.get("msg", ""))
+        self.assertIn("3/3", ev["msg"])
+
+    def test_crypto_invisible_expires_after_first_tick(self):
+        """旧实现只设不清，crypto 永久隐形；修好后第二拍起可被命中。"""
+        g = self.game
+        g._click_start_game()
+        cy = self._unit("crypto", 1, atk=1, hp=40)
+        g.team[0] = cy
+        g.enemy_team = [_plain(WORDS[1], 3, 40)]
+        g._start_battle()
+        blocked = hits = 0
+        for ev in _clashes(g.battle_events):
+            for b in ev.get("blocks") or []:
+                if b.get("target_side") == "p" and b.get("target_slot") == 0:
+                    blocked += 1
+            for h in ev.get("hits") or []:
+                if h.get("target_side") == "p" and h.get("target_slot") == 0:
+                    hits += 1
+        self.assertEqual(blocked, 1, "隐形只该挡开局第一拍")
+        self.assertGreater(hits, 0, "第二拍起应正常受伤")
 
 
 class GameLaunchStdioTests(unittest.TestCase):
