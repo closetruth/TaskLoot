@@ -57,7 +57,7 @@ CLASH_APPROACH = 0.32       # 先走到中间
 CLASH_LUNGE_OUT = 0.12
 CLASH_HOLD = 0.50
 CLASH_LUNGE_BACK = 0.22
-SNIPE_SKILLS = frozenset({"sql", "mybatis"})
+SNIPE_SKILLS = frozenset({"sql", "mybatis", "url", "search", "database"})
 
 # 颜色
 COL_BG = (18, 20, 30)
@@ -246,17 +246,17 @@ def _w(word, cn, tier, cost, atk, hp, skill, skill_cn, color):
 
 # T1 入门
 _w("bug", "缺陷/虫子", 1, 3, 2, 2, "bug", "死亡后留下一只 1/1 小虫子", (255, 140, 120))
-_w("java", "Java 语言", 1, 3, 2, 3, "java", "编译执行：攻击后连击 1 次", (255, 183, 77))
+_w("java", "Java 语言", 1, 3, 2, 3, "java", "编译执行：每次攻击伤害 +1", (255, 183, 77))
 _w("api", "接口", 1, 3, 2, 3, "api", "调用：开局给随机队友 +2 攻", (129, 199, 132))
 _w("sql", "查询语言", 1, 3, 3, 2, "sql", "查询：攻击优先打血最少的敌人", (144, 202, 249))
-_w("stack", "堆栈", 1, 2, 1, 4, "router", "压栈：受击时把 1 点伤害转给最前排", (190, 170, 255))
+_w("stack", "堆栈", 1, 2, 1, 4, "stack", "压栈：每次攻击后自身 +1 血（最多 3 次）", (190, 170, 255))
 _w("git", "版本控制", 1, 3, 2, 3, "git", "提交：每有队友死亡 +2 攻", (255, 213, 79))
 _w("shell", "外壳", 1, 2, 1, 4, "shell", "反弹：受击后对攻击者造成 1 点伤害", (178, 235, 242))
-_w("loop", "循环", 1, 3, 3, 2, "loop", "重复：每回合首次攻击连打 2 次", (255, 200, 230))
-_w("test", "测试", 1, 3, 2, 3, "cache", "校验：攻击满血敌人伤害×2", (255, 230, 180))
-_w("input", "输入", 1, 3, 2, 3, "java", "输入流：攻击后连击 1 次", (255, 220, 200))
-_w("data", "数据", 1, 2, 2, 3, "memory", "存储：开局全队 +2 血", (210, 240, 220))
-_w("uid", "唯一标识", 1, 2, 1, 4, "proxy", "映射：受击时 50% 转移给随机队友", (190, 190, 240))
+_w("loop", "循环", 1, 3, 3, 2, "loop", "重复：本场首次攻击后额外连击 1 次", (255, 200, 230))
+_w("test", "测试", 1, 3, 2, 3, "assert", "断言：目标血量 ≤3 时本次伤害 +3", (255, 230, 180))
+_w("input", "输入", 1, 3, 2, 3, "input", "输入流：开局随机敌人 -1 攻 -1 血", (255, 220, 200))
+_w("data", "数据", 1, 2, 2, 3, "persist", "持久化：阵亡时把 1/3 最大血量分给全队", (210, 240, 220))
+_w("uid", "唯一标识", 1, 2, 1, 4, "uid", "主键：攻击无视护甲与减伤", (190, 190, 240))
 # T2 基础
 _w("python", "Python 语言", 2, 4, 3, 3, "python", "解释执行：攻击 30% 概率伤害×2", (255, 213, 79))
 _w("cache", "缓存", 2, 3, 2, 3, "cache", "命中：攻击满血敌人伤害×2", (255, 170, 120))
@@ -264,65 +264,65 @@ _w("heap", "堆内存", 2, 3, 2, 3, "heap", "分配：受击时随机队友 +1 �
 _w("thread", "线程", 2, 4, 3, 2, "thread", "并发：攻击 25% 概率多打一次", (255, 180, 220))
 _w("class", "类", 2, 4, 2, 3, "class", "继承：继承我方最前排单位的攻击", (200, 190, 255))
 _w("kernel", "内核", 2, 4, 3, 4, "kernel", "核心：开局自身 +4 攻", (255, 150, 90))
-_w("array", "数组", 2, 3, 3, 2, "java", "遍历：攻击后连击 1 次", (255, 200, 140))
+_w("array", "数组", 2, 3, 3, 2, "array", "遍历：己方每存活 1 人，攻击 +1 伤害", (255, 200, 140))
 _w("memory", "内存", 2, 3, 2, 4, "memory", "存储：开局全队 +2 血", (190, 220, 255))
-_w("hash", "哈希", 2, 3, 2, 3, "python", "散列：攻击 30% 概率伤害×2", (255, 190, 130))
-_w("url", "网址", 2, 3, 2, 3, "socket", "请求：受击时全队回 1 血", (170, 210, 255))
-_w("tcp", "传输协议", 2, 4, 3, 3, "router", "重传：受击时把 1 点伤害转给最前排", (255, 200, 160))
-_w("file", "文件", 2, 3, 2, 4, "cookie", "存档：死亡后留下一份饼干", (200, 190, 220))
+_w("hash", "哈希", 2, 3, 2, 3, "hash", "散列冲突：攻击 25% 概率伤害 ×3", (255, 190, 130))
+_w("url", "网址", 2, 3, 2, 3, "url", "解析：攻击优先打攻击最高的敌人", (170, 210, 255))
+_w("tcp", "传输协议", 2, 4, 3, 3, "handshake", "三次握手：前 3 次受击各减 1 点伤害", (255, 200, 160))
+_w("file", "文件", 2, 3, 2, 4, "file", "落盘：阵亡时把一半攻击传给正后方队友", (200, 190, 220))
 # T3 网络/运行时
 _w("docker", "容器", 3, 5, 3, 3, "docker", "镜像：开局复制一份自己", (140, 210, 255))
 _w("router", "路由器", 3, 4, 2, 4, "router", "转发：受击时把 1 点伤害转给最前排", (255, 190, 120))
 _w("node", "节点", 3, 4, 3, 3, "node", "连接：开局给相邻队友 +1 攻", (200, 230, 150))
-_w("server", "服务器", 3, 4, 1, 6, "server", "服务：开局全队 +1 血", (255, 220, 220))
+_w("server", "服务器", 3, 4, 1, 6, "server", "开机：开局自身 +3 血", (255, 220, 220))
 _w("queue", "队列", 3, 4, 3, 3, "queue", "排队：每拍本方全体额外出手 1 次", (220, 190, 255))
 _w("cookie", "会话饼干", 3, 3, 2, 3, "cookie", "会话：死亡后留下一块饼干（下次喂食效果×2）", (255, 210, 170))
 _w("socket", "套接字", 3, 4, 3, 3, "socket", "连接：受击时全队回 1 血", (190, 190, 255))
-_w("virus", "病毒", 3, 4, 4, 2, "virus", "感染：攻击后把 1 点伤害传染给另一个敌人", (255, 140, 200))
-_w("cloud", "云端", 3, 5, 3, 4, "server", "服务：开局全队 +1 血", (160, 220, 255))
-_w("script", "脚本", 3, 4, 3, 3, "pipeline", "流水：攻击后队友也攻击 1 次", (220, 245, 170))
-_w("backup", "备份", 3, 4, 2, 4, "socket", "冗余：受击时全队回 1 血", (170, 200, 255))
-_w("deploy", "部署", 3, 4, 3, 3, "git", "发布：每有队友死亡 +2 攻", (255, 190, 120))
+_w("virus", "病毒", 3, 4, 4, 2, "virus", "感染：攻击后目标永久 -1 攻", (255, 140, 200))
+_w("cloud", "云端", 3, 5, 3, 4, "cloud", "弹性扩容：开局随机 2 名队友各 +1 血", (160, 220, 255))
+_w("script", "脚本", 3, 4, 3, 3, "script", "批处理：己方人数多于敌方时额外连击 1 次", (220, 245, 170))
+_w("backup", "备份", 3, 4, 2, 4, "backup", "容灾：阵亡时以一半血量复活一次", (170, 200, 255))
+_w("deploy", "部署", 3, 4, 3, 3, "deploy", "发布：命中后自身永久 +1 攻", (255, 190, 120))
 _w("springboot", "Spring Boot 框架", 3, 4, 3, 3, "springboot", "自动装配：开局全队 +1 攻", (255, 205, 130))
-_w("mybatis", "MyBatis 持久层", 3, 4, 3, 3, "mybatis", "映射：攻击血最少的敌人，伤害+2", (205, 235, 190))
+_w("mybatis", "MyBatis 持久层", 3, 4, 3, 3, "mybatis", "映射：攻击攻击力最低的敌人，伤害 +2", (205, 235, 190))
 _w("redis", "Redis 缓存", 3, 4, 2, 5, "redis", "缓存：受击时自身回 2 血", (210, 120, 120))
-_w("mq", "消息队列", 3, 4, 3, 3, "mq", "异步：攻击后 50% 概率再打 1 次", (180, 215, 255))
-_w("alibaba", "阿里巴巴技术栈", 3, 5, 4, 3, "alibaba", "全家桶：攻击后连击 1 次", (255, 90, 90))
+_w("mq", "消息队列", 3, 4, 3, 3, "mq", "重投：攻击未击杀目标时额外连击 1 次", (180, 215, 255))
+_w("alibaba", "阿里巴巴技术栈", 3, 5, 4, 3, "alibaba", "全家桶：己方人数多于敌方时全队 +2 攻", (255, 90, 90))
 # T4 架构
 _w("cluster", "集群", 4, 5, 3, 4, "cluster", "分布式：开局把自身血量分摊给全队", (160, 230, 180))
-_w("backend", "后端", 4, 5, 4, 4, "node", "处理：开局给相邻队友 +1 攻", (255, 170, 170))
-_w("database", "数据库", 4, 5, 5, 3, "database", "查询：攻击时读取数据库，伤害+2", (180, 210, 255))
-_w("firewall", "防火墙", 4, 5, 2, 6, "firewall", "拦截：开局挡掉前 2 次攻击", (255, 160, 110))
+_w("backend", "后端", 4, 5, 4, 4, "backend", "处理：受击时给正后方队友 +1 攻", (255, 170, 170))
+_w("database", "数据库", 4, 5, 5, 3, "database", "全表扫描：攻击血量最高的敌人", (180, 210, 255))
+_w("firewall", "防火墙", 4, 5, 2, 6, "firewall", "隔离：开局自身 +2 护甲（每次受击 -1）", (255, 160, 110))
 _w("proxy", "代理", 4, 5, 3, 3, "proxy", "代理：受击时 50% 转移给随机队友", (210, 190, 255))
 _w("monitor", "监控", 4, 5, 3, 4, "monitor", "监控：死亡时全队回 2 血", (255, 220, 140))
 _w("pipeline", "流水线", 4, 5, 4, 3, "pipeline", "流水：攻击后队友也攻击 1 次", (200, 240, 220))
-_w("encrypt", "加密", 4, 5, 3, 5, "shell", "加密：受击后对攻击者造成 1 点伤害", (255, 200, 190))
-_w("concurrency", "并发", 4, 5, 3, 3, "thread", "并发：攻击 25% 概率多打一次", (255, 180, 220))
-_w("search", "检索", 4, 5, 4, 3, "sql", "查询：攻击优先打血最少的敌人", (210, 230, 255))
-_w("balance", "负载均衡", 4, 5, 3, 4, "heap", "调度：受击时随机队友 +1 攻", (240, 220, 160))
-_w("log", "日志", 4, 5, 2, 5, "monitor", "记录：死亡时全队回 2 血", (200, 230, 200))
+_w("encrypt", "加密", 4, 5, 3, 5, "encrypt", "密文：前 2 次受击伤害归零并自身 +1 血", (255, 200, 190))
+_w("concurrency", "并发", 4, 5, 3, 3, "concurrency", "并行：攻击时对另一名敌人造成一半伤害", (255, 180, 220))
+_w("search", "检索", 4, 5, 4, 3, "search", "倒排：攻击优先打最靠后的敌人", (210, 230, 255))
+_w("balance", "负载均衡", 4, 5, 3, 4, "balance", "均衡：开局把全队攻击拉平到平均值", (240, 220, 160))
+_w("log", "日志", 4, 5, 2, 5, "log", "日志：阵亡时敌方全体 -1 攻", (200, 230, 200))
 _w("nginx", "Nginx 反向代理", 4, 5, 2, 6, "nginx", "反向代理：受击时 50% 把伤害转给最前排队友", (200, 225, 255))
-_w("dubbo", "Dubbo 远程调用", 4, 5, 4, 3, "dubbo", "远程调用：攻击后 50% 概率再打 1 次", (230, 180, 255))
-_w("sentinel", "Sentinel 限流", 4, 5, 2, 6, "sentinel", "限流：开局挡掉前 2 次攻击", (255, 165, 145))
-_w("ruoyi", "若依框架", 4, 5, 3, 4, "ruoyi", "脚手架：死亡时全队回 2 血", (240, 210, 170))
-_w("jvm", "Java 虚拟机", 4, 5, 3, 5, "jvm", "垃圾回收：开局全队 +1 血", (250, 190, 190))
-_w("tomcat", "Tomcat 容器", 4, 5, 2, 6, "tomcat", "启动：开局复制一份自己", (255, 200, 150))
+_w("dubbo", "Dubbo 远程调用", 4, 5, 4, 3, "dubbo", "远程调用：受击时 25% 让随机队友反击 1 点", (230, 180, 255))
+_w("sentinel", "Sentinel 限流", 4, 5, 2, 6, "sentinel", "限流：每拍最多只受 1 点伤害", (255, 165, 145))
+_w("ruoyi", "若依框架", 4, 5, 3, 4, "ruoyi", "脚手架：死亡时全队 +1 攻 +1 血", (240, 210, 170))
+_w("jvm", "Java 虚拟机", 4, 5, 3, 5, "jvm", "垃圾回收：自身血量低于一半时额外连击 1 次", (250, 190, 190))
+_w("tomcat", "Tomcat 容器", 4, 5, 2, 6, "tomcat", "线程启动：前 2 次攻击额外连击 1 次", (255, 200, 150))
 # T5 高级
 _w("kubernetes", "容器编排", 5, 7, 4, 4, "kubernetes", "编排：开局把自身攻击分摊给全队", (255, 190, 80))
 _w("crypto", "密码学", 5, 7, 4, 4, "crypto", "加密：开局隐形 1 回合", (200, 170, 255))
 _w("micro", "微服务", 5, 7, 5, 3, "micro", "微服务：死亡时分裂两只半属性小服务", (170, 240, 255))
 _w("quantum", "量子计算", 5, 7, 5, 3, "quantum", "量子叠加：攻击 50% 概率打 2 次", (255, 160, 255))
-_w("blockchain", "区块链", 5, 7, 4, 5, "blockchain", "链式：每回合 +1 攻 +1 血（永久累计）", (255, 220, 110))
+_w("blockchain", "区块链", 5, 7, 4, 5, "blockchain", "链式：每拍首次出手后自身 +1 攻", (255, 220, 110))
 _w("botnet", "僵尸网络", 5, 7, 4, 3, "botnet", "僵尸网络：死亡时全队 +1 攻", (180, 220, 150))
-_w("latency", "延迟", 5, 7, 3, 4, "crypto", "缓冲：开局隐形 1 回合", (190, 190, 250))
-_w("sharding", "分片", 5, 7, 5, 3, "micro", "分片：死亡时分裂两只半属性小服务", (200, 240, 255))
-_w("gpu", "图形处理器", 5, 7, 4, 4, "class", "加速：继承我方最前排单位的攻击", (200, 170, 255))
-_w("replica", "副本", 5, 7, 3, 5, "server", "冗余：开局全队 +1 血", (170, 220, 255))
-_w("scheduler", "调度器", 5, 7, 5, 3, "pipeline", "编排：攻击后队友也攻击 1 次", (230, 220, 160))
-_w("metrics", "指标", 5, 7, 3, 4, "proxy", "采集：受击时 50% 转移给随机队友", (190, 230, 200))
-_w("threadpool", "线程池", 5, 6, 5, 3, "threadpool", "复用：每次攻击连打 2 次", (200, 220, 255))
-_w("volatile", "volatile 关键字", 5, 6, 4, 4, "volatile", "内存可见：开局隐形 1 回合", (200, 200, 255))
-_w("hashmap", "HashMap 集合", 5, 7, 5, 5, "hashmap", "扩容：死亡时全队 +1 攻", (255, 200, 120))
+_w("latency", "延迟", 5, 7, 3, 4, "latency", "延迟：受击后攻击者永久 -1 攻", (190, 190, 250))
+_w("sharding", "分片", 5, 7, 5, 3, "sharding", "分片：死亡时把攻血分给左右两名队友", (200, 240, 255))
+_w("gpu", "图形处理器", 5, 7, 4, 4, "gpu", "算力：攻击 ≥5 时额外连击 1 次", (200, 170, 255))
+_w("replica", "副本", 5, 7, 3, 5, "replica", "副本：开局生成一只 1/1 自身副本", (170, 220, 255))
+_w("scheduler", "调度器", 5, 7, 5, 3, "scheduler", "调度：开局把攻击最高的队友调到最前", (230, 220, 160))
+_w("metrics", "指标", 5, 7, 3, 4, "metrics", "采集：开局己方每名单位给自身 +1 攻", (190, 230, 200))
+_w("threadpool", "线程池", 5, 6, 5, 3, "threadpool", "复用：每场最多额外连击 3 次（50% 触发）", (200, 220, 255))
+_w("volatile", "volatile 关键字", 5, 6, 4, 4, "volatile", "可见性：受击时全队各 +1 攻", (200, 200, 255))
+_w("hashmap", "HashMap 集合", 5, 7, 5, 5, "hashmap", "扩容：死亡时随机 2 名队友各 +1 攻 +1 血", (255, 200, 120))
 # 站位配合 / 成长
 _w("buffer", "缓冲区", 1, 2, 1, 3, "buffer", "开局：正后方 +2 血", (160, 210, 190))
 _w("pointer", "指针", 1, 2, 2, 2, "pointer", "开局：正后方 +2 攻", (180, 200, 255))
@@ -488,15 +488,31 @@ def extra_clash_count(unit: Unit, rng: Optional[random.Random] = None) -> int:
     """第一次互打之后，该单位再触发多少次完整互打。"""
     roll = rng.random if rng is not None else random.random
     extra = 0
-    if unit.skill in ("loop", "threadpool"):
+    if unit.skill == "loop" and not getattr(unit, "_loop_used", False):
+        unit._loop_used = True
+        extra += 1
+    if unit.skill == "threadpool":
+        used = int(getattr(unit, "_tp_used", 0))
+        if used < 3 and roll() < 0.50:
+            unit._tp_used = used + 1
+            extra += 1
+    if unit.skill == "tomcat":
+        charges = int(getattr(unit, "_tomcat_charges", 0))
+        if charges > 0:
+            unit._tomcat_charges = charges - 1
+            extra += 1
+    if unit.skill == "thread" and roll() < 0.25:
         extra += 1
     if unit.skill == "quantum" and roll() < 0.50:
         extra += 1
-    if unit.skill in ("dubbo", "mq") and roll() < 0.50:
+    if unit.skill == "mq" and getattr(unit, "_mq_retry", False):
+        unit._mq_retry = False
         extra += 1
-    if unit.skill in ("java", "alibaba"):
+    if unit.skill == "script" and getattr(unit, "_script_lead", False):
         extra += 1
-    if unit.skill == "thread" and roll() < 0.25:
+    if unit.skill == "gpu" and unit.total_atk >= 5:
+        extra += 1
+    if unit.skill == "jvm" and unit.hp <= unit.max_hp // 2:
         extra += 1
     return extra
 
@@ -581,6 +597,7 @@ class WordArenaGame:
 
         self.phase = "title"  # title | shop | battle | battle_res | over
         self.round_no = 0
+        self._tick_no = 0
         self.trophies = 0
         self.lives = MAX_LIVES
         self.wins = 0
@@ -1072,6 +1089,7 @@ class WordArenaGame:
 
     def _build_battle_events(self) -> None:
         self.battle_events = [{"type": "start", "msg": f"第 {self.round_no} 回合战斗开始"}]
+        self._tick_no = 0
         # 开局技能（双方全员）
         for u in self._alive(self._combat_p):
             self._cast_skill(u, self._combat_p, self._combat_e)
@@ -1095,12 +1113,25 @@ class WordArenaGame:
             self.battle_events.append({"type": "end", "win": False, "msg": "平局"})
 
     def _pick_target(self, attacker: Unit, foes_board: List[Optional[Unit]]) -> Optional[Unit]:
-        """默认打对方当前前排；sql/mybatis 打血最少。"""
+        """默认打对方当前前排；不同技能按各自规则选目标。"""
         live = self._alive(foes_board)
         if not live:
             return None
-        if is_snipe(attacker.skill):
+        if attacker.skill == "sql":
             return min(live, key=lambda t: t.hp)
+        if attacker.skill == "mybatis":
+            return min(live, key=lambda t: t.total_atk)
+        if attacker.skill == "url":
+            return max(live, key=lambda t: t.total_atk)
+        if attacker.skill == "database":
+            return max(live, key=lambda t: t.max_hp)
+        if attacker.skill == "search":
+            rear = None
+            for i, x in enumerate(foes_board):
+                if x is not None and x.alive:
+                    rear = x
+            if rear is not None:
+                return rear
         fi = front_index(foes_board)
         if fi is None:
             return None
@@ -1288,6 +1319,7 @@ class WordArenaGame:
 
     def _one_combat_tick(self) -> None:
         """前排互打 → 连击互打 → pipeline → queue 全员与对方前排互打。"""
+        self._tick_no += 1
         p_u = self._front_unit(self._combat_p)
         e_u = self._front_unit(self._combat_e)
         if p_u is None or e_u is None:
@@ -1310,20 +1342,53 @@ class WordArenaGame:
             return self._combat_p
         return self._combat_e
 
+    def _behind(self, u: Unit) -> Optional[Unit]:
+        side, idx = self._side_slot(u)
+        board = self._combat_p if side == "p" else self._combat_e
+        return occupied_behind(board, idx)
+
     def _swing(self, attacker: Unit, target: Unit) -> None:
         """一次出手的伤害（不含连击；连击是另一次互打）。"""
         dmg = max(1, attacker.total_atk)
         if attacker.skill == "mybatis":
             dmg += 2
+        if attacker.skill == "java":
+            dmg += 1
+        if attacker.skill == "array":
+            dmg += len(self._alive(self._board_of(attacker)))
         dmg_this = dmg
         if attacker.skill == "cache" and target.hp >= target.max_hp:
             dmg_this *= 2
+        if attacker.skill == "assert" and target.hp <= 3:
+            dmg_this += 3
         if attacker.skill == "python" and random.random() < 0.30:
             dmg_this *= 2
-        if attacker.skill == "database":
-            attacker.battle_extra_atk += 2
-            dmg_this += 2
-        self._deal_damage(attacker, target, dmg_this)
+        if attacker.skill == "hash" and random.random() < 0.25:
+            dmg_this *= 3
+        self._deal_damage(
+            attacker, target, dmg_this,
+            ignore_mitigation=(attacker.skill == "uid"),
+        )
+        if attacker.skill == "deploy" and attacker.alive:
+            attacker.buffed_atk += 1
+            self._emit({"type": "skill", "msg": f"{attacker.word} 发布：自身 +1 攻"})
+        if attacker.skill == "stack" and attacker.alive:
+            stacks = int(getattr(attacker, "_stack_stacks", 0))
+            if stacks < 3:
+                attacker._stack_stacks = stacks + 1
+                attacker.hp = min(attacker.max_hp, attacker.hp + 1)
+                self._emit({"type": "skill", "msg": f"{attacker.word} 压栈：自身 +1 血"})
+        if attacker.skill == "blockchain" and attacker.alive:
+            if getattr(attacker, "_chain_tick", -1) != self._tick_no:
+                attacker._chain_tick = self._tick_no
+                attacker.buffed_atk += 1
+                self._emit({"type": "skill", "msg": f"{attacker.word} 链式：自身 +1 攻"})
+        if attacker.skill == "concurrency":
+            others = [t for t in self._alive(self._board_of(target)) if t is not target]
+            if others:
+                self._deal_damage(attacker, random.choice(others), max(1, dmg_this // 2))
+        if attacker.skill == "mq":
+            attacker._mq_retry = target.hp > 0
         if (
             attacker.skill == "sigkill"
             and not getattr(attacker, "_sigkill_used", False)
@@ -1346,20 +1411,21 @@ class WordArenaGame:
                     "target_hp": 0,
                 })
                 self._mark_faint(target)
-        if attacker.skill == "virus":
-            board = self._board_of(target)
-            others = [t for t in self._alive(board) if t is not target]
-            if others:
-                self._deal_damage(attacker, random.choice(others), 1)
+        if attacker.skill == "virus" and target.alive:
+            target.buffed_atk -= 1
+            self._emit({"type": "skill", "msg": f"{target.word} 被感染：永久 -1 攻"})
 
-    def _deal_damage(self, attacker: Unit, target: Unit, dmg: int) -> None:
+    def _deal_damage(self, attacker: Unit, target: Unit, dmg: int,
+                     ignore_mitigation: bool = False) -> None:
         if target.hp <= 0:
             return
         t_side0, t_slot0 = self._side_slot(target)
-        # 防火墙/Sentinel：拦截前 2 次攻击
-        if (target.skill == "firewall" or target.skill == "sentinel") and getattr(target, "_shield", 0) > 0:
+        # 防火墙：护甲 2，每次受击 -1
+        armor = int(getattr(target, "_armor", 0))
+        # 限流（sentinel）：挡掉前 2 次攻击
+        if target.skill == "sentinel" and getattr(target, "_shield", 0) > 0:
             target._shield -= 1
-            self._emit({"type": "block", "msg": f"{target.word} 拦截",
+            self._emit({"type": "block", "msg": f"{target.word} 限流拦截",
                                        "target_side": t_side0, "target_slot": t_slot0})
             return
         # 隐身（crypto 开局 1 回合）
@@ -1367,8 +1433,22 @@ class WordArenaGame:
             self._emit({"type": "block", "msg": f"{target.word} 隐形中",
                                        "target_side": t_side0, "target_slot": t_slot0})
             return
+        # 加密：前 2 次受击伤害归零并自身 +1 血
+        if target.skill == "encrypt" and getattr(target, "_encrypt_charges", 0) > 0:
+            target._encrypt_charges -= 1
+            target.hp = min(target.max_hp, target.hp + 1)
+            self._emit({"type": "block", "msg": f"{target.word} 密文防护",
+                                       "target_side": t_side0, "target_slot": t_slot0})
+            return
+        # 三次握手：前 3 次受击各减 1 点伤害
+        if target.skill == "handshake" and getattr(target, "_tcp_charges", 0) > 0:
+            target._tcp_charges -= 1
+            dmg = max(1, dmg - 1)
         # 大蒜 / 护甲减伤
-        dmg = max(0, dmg - (1 if target.garlic else 0) - int(getattr(target, "_armor", 0)))
+        if not ignore_mitigation:
+            dmg = max(0, dmg - (1 if target.garlic else 0) - armor)
+            if armor > 0 and target.skill == "firewall":
+                target._armor = armor - 1
         if dmg <= 0:
             self._emit({"type": "block", "msg": f"{target.word} 减伤",
                                        "target_side": t_side0, "target_slot": t_slot0})
@@ -1397,6 +1477,29 @@ class WordArenaGame:
         if target.alive and target.skill == "redis":
             target.hp = min(target.max_hp, target.hp + 2)
             self._emit({"type": "skill", "msg": f"{target.word} 缓存命中：自身回 2 血"})
+        if target.alive and target.skill == "volatile":
+            for a in self._alive(self._board_of(target)):
+                a.buffed_atk += 1
+            self._emit({"type": "skill", "msg": f"{target.word} 内存可见：全队 +1 攻"})
+        if target.alive and target.skill == "latency" and attacker.alive:
+            attacker.buffed_atk -= 1
+            self._emit({"type": "skill", "msg": f"{target.word} 延迟：{attacker.word} -1 攻"})
+        if target.alive and target.skill == "backend":
+            behind = self._behind(target)
+            if behind is not None:
+                behind.buffed_atk += 1
+                self._emit({"type": "skill", "msg": f"{target.word} 处理：{behind.word} +1 攻"})
+        if (target.alive and target.skill == "dubbo" and attacker.alive
+                and not getattr(self, "_dubbo_busy", False) and random.random() < 0.25):
+            allies = [a for a in self._alive(self._board_of(target)) if a is not target]
+            if allies:
+                counter = random.choice(allies)
+                self._emit({"type": "skill", "msg": f"{counter.word} 远程调用：反击 {attacker.word}"})
+                self._dubbo_busy = True
+                try:
+                    self._deal_damage(counter, attacker, 1)
+                finally:
+                    self._dubbo_busy = False
         self._emit({
             "type": "hit",
             "msg": f"{attacker.word} → {target.word} -{dmg}",
@@ -1514,6 +1617,12 @@ class WordArenaGame:
     def _on_faint(self, u: Unit) -> None:
         team = self._board_of(u)
         side, slot = self._side_slot(u)
+        # backup：容灾，以一半血量复活一次
+        if u.skill == "backup" and not getattr(u, "_backup_used", False):
+            u._backup_used = True
+            u.hp = max(1, u.max_hp // 2)
+            self._emit({"type": "skill", "msg": f"{u.word} 容灾：以 {u.hp} 血复活"})
+            return
         self._emit({
             "type": "faint", "msg": f"{u.word} 倒下了", "side": side, "slot": slot,
         })
@@ -1566,15 +1675,45 @@ class WordArenaGame:
             self._emit({"type": "spawn", "msg": "僵尸网络：全队 +1 攻"})
         if u.skill == "ruoyi":
             for a in self._alive(team):
-                a.hp = min(a.max_hp, a.hp + 2)
-            self._emit({"type": "spawn", "msg": "若依脚手架：全队回 2 血"})
-        if u.skill == "hashmap":
-            for a in self._alive(team):
                 a.buffed_atk += 1
-            self._emit({"type": "spawn", "msg": "HashMap 扩容：全队 +1 攻"})
-        if u.skill == "micro":
+                a.hp = min(a.max_hp, a.hp + 1)
+            self._emit({"type": "spawn", "msg": "若依脚手架：全队 +1 攻 +1 血"})
+        if u.skill == "persist":
+            share = max(1, u.max_hp // 3)
+            for a in self._alive(team):
+                grant_battle_hp(a, share)
+            self._emit({"type": "spawn", "msg": f"持久化：全队 +{share} 血"})
+        if u.skill == "hashmap":
+            heirs = [a for a in self._alive(team)]
+            picks = random.sample(heirs, min(2, len(heirs)))
+            for heir in picks:
+                heir.buffed_atk += 1
+                grant_battle_hp(heir, 1)
+            if picks:
+                self._emit({"type": "spawn", "msg": "HashMap 扩容：2 名队友 +1/+1"})
+        if u.skill == "log":
+            foes = self._combat_e if team is self._combat_p else self._combat_p
+            for a in self._alive(foes):
+                a.buffed_atk -= 1
+            self._emit({"type": "spawn", "msg": "日志：敌方全体 -1 攻"})
+        if u.skill == "file":
+            behind = occupied_behind(team, slot)
+            if behind is not None:
+                behind.buffed_atk += max(1, u.atk // 2)
+                self._emit({"type": "spawn", "msg": f"落盘：{behind.word} 继承一半攻击"})
+        if u.skill == "sharding":
+            ahead = occupied_ahead(team, slot)
+            behind = occupied_behind(team, slot)
+            for nb in (ahead, behind):
+                if nb is not None:
+                    nb.buffed_atk += max(1, u.atk // 2)
+                    grant_battle_hp(nb, max(1, u.max_hp // 2))
+            if ahead is not None or behind is not None:
+                self._emit({"type": "spawn", "msg": "分片：攻血分给左右队友"})
+        if u.skill == "micro" and not u.summon:
+            spec = WORD_BY_KEY.get(u.word) or WORD_BY_KEY["java"]
             for _ in range(2):
-                m = Unit.from_spec(WORD_BY_KEY["java"])
+                m = Unit.from_spec(spec)
                 m.atk = max(1, u.atk // 2)
                 m.hp = max(1, u.max_hp // 2)
                 m.max_hp = m.hp
@@ -1608,6 +1747,9 @@ class WordArenaGame:
             for a in self._alive(own):
                 grant_battle_hp(a, 2)
             self._emit({"type": "skill", "msg": f"{u.word}：全队 +2 血"})
+        elif u.skill == "server":
+            grant_battle_hp(u, 3)
+            self._emit({"type": "skill", "msg": f"{u.word} 开机：自身 +3 血"})
         elif u.skill == "docker":
             if not u.cloned:
                 clone = u.copy_for_battle()
@@ -1629,10 +1771,71 @@ class WordArenaGame:
                     if 0 <= j < len(own) and own[j] is not None and own[j] is not u:
                         own[j].buffed_atk += 1
                 self._emit({"type": "skill", "msg": f"{u.word} 节点连接：相邻 +1 攻"})
-        elif u.skill == "server":
-            for a in self._alive(own):
+        elif u.skill == "cloud":
+            allies = [a for a in self._alive(own) if a is not u]
+            picks = random.sample(allies, min(2, len(allies)))
+            for a in picks:
                 grant_battle_hp(a, 1)
-            self._emit({"type": "skill", "msg": f"{u.word}：全队 +1 血"})
+            if picks:
+                self._emit({"type": "skill", "msg": f"{u.word} 弹性扩容：2 名队友 +1 血"})
+        elif u.skill == "script":
+            u._script_lead = len(self._alive(own)) > len(self._alive(foes))
+            self._emit({"type": "skill", "msg": f"{u.word} 批处理：人数优势判定"})
+        elif u.skill == "alibaba":
+            if len(self._alive(own)) > len(self._alive(foes)):
+                for a in self._alive(own):
+                    a.buffed_atk += 2
+                self._emit({"type": "skill", "msg": f"{u.word} 全家桶：人数优势，全队 +2 攻"})
+        elif u.skill == "replica":
+            spec = WORD_BY_KEY.get(u.word)
+            if spec is not None:
+                clone = Unit.from_spec(spec)
+                clone.atk, clone.hp, clone.max_hp = 1, 1, 1
+                clone.summon = True
+                idx = self._spawn_into_board(own, clone)
+                if idx is not None:
+                    side = "p" if own is self._combat_p else "e"
+                    self._emit({
+                        "type": "spawn",
+                        "msg": f"{u.word} 生成 1/1 副本",
+                        "side": side,
+                        "slot": idx,
+                        "unit": unit_to_dict(clone),
+                    })
+        elif u.skill == "balance":
+            allies = self._alive(own)
+            if allies:
+                avg = sum(a.total_atk for a in allies) // len(allies)
+                for a in allies:
+                    a.buffed_atk += avg - a.total_atk
+                self._emit({"type": "skill", "msg": f"{u.word} 负载均衡：全队攻击拉平为 {avg}"})
+        elif u.skill == "metrics":
+            cnt = len(self._alive(own))
+            u.buffed_atk += cnt
+            self._emit({"type": "skill", "msg": f"{u.word} 指标采集：自身 +{cnt} 攻"})
+        elif u.skill == "scheduler":
+            allies = self._alive(own)
+            if allies and own_i is not None:
+                best = max(allies, key=lambda a: a.total_atk)
+                best_i = own.index(best)
+                if best_i != 0:
+                    own[0], own[best_i] = own[best_i], own[0]
+                    self._emit({"type": "skill", "msg": f"{u.word} 调度：{best.word} 换到最前"})
+        elif u.skill == "input":
+            targets = self._alive(foes)
+            if targets:
+                pick = random.choice(targets)
+                pick.buffed_atk -= 1
+                pick.hp = max(1, pick.hp - 1)
+                self._emit({"type": "skill", "msg": f"{u.word} 输入流：{pick.word} -1/-1"})
+        elif u.skill == "encrypt":
+            u._encrypt_charges = 2
+            self._emit({"type": "skill", "msg": f"{u.word} 密文防护就绪"})
+        elif u.skill == "handshake":
+            u._tcp_charges = 3
+            self._emit({"type": "skill", "msg": f"{u.word} 三次握手就绪"})
+        elif u.skill == "backup":
+            self._emit({"type": "skill", "msg": f"{u.word} 容灾待命"})
         elif u.skill == "class":
             front = self._alive(own)
             if front:
@@ -1655,42 +1858,13 @@ class WordArenaGame:
         elif u.skill == "crypto":
             u._invisible = True
             self._emit({"type": "skill", "msg": f"{u.word} 加密：隐形 1 回合"})
-        elif u.skill == "firewall":
-            u._shield = 2
-            self._emit({"type": "skill", "msg": f"{u.word} 防火墙就绪"})
-        elif u.skill == "blockchain":
-            u.chain_atk += 1
-            grant_battle_hp(u, 1)
-            self._emit({"type": "skill", "msg": f"{u.word} 链式增长 +1/+1"})
         elif u.skill == "springboot":
             for a in self._alive(own):
                 a.buffed_atk += 1
             self._emit({"type": "skill", "msg": f"{u.word} 自动装配：全队 +1 攻"})
-        elif u.skill == "jvm":
-            for a in self._alive(own):
-                grant_battle_hp(a, 1)
-            self._emit({"type": "skill", "msg": f"{u.word} 垃圾回收：全队 +1 血"})
-        elif u.skill == "volatile":
-            u._invisible = True
-            self._emit({"type": "skill", "msg": f"{u.word} 内存可见：隐形 1 回合"})
-        elif u.skill == "sentinel":
-            u._shield = 2
-            self._emit({"type": "skill", "msg": f"{u.word} 限流就绪"})
         elif u.skill == "tomcat":
-            if not u.cloned:
-                clone = u.copy_for_battle()
-                clone.cloned = True
-                clone.summon = True
-                idx = self._spawn_into_board(own, clone)
-                if idx is not None:
-                    side = "p" if own is self._combat_p else "e"
-                    self._emit({
-                        "type": "spawn",
-                        "msg": f"{u.word} 容器启动：复制",
-                        "side": side,
-                        "slot": idx,
-                        "unit": unit_to_dict(clone),
-                    })
+            u._tomcat_charges = 2
+            self._emit({"type": "skill", "msg": f"{u.word} 线程启动：2 次额外连击"})
         elif u.skill == "buffer":
             if own_i is not None:
                 behind = occupied_behind(own, own_i)
@@ -1721,6 +1895,12 @@ class WordArenaGame:
                 if ahead is not None:
                     ahead.buffed_atk += 2
                     self._emit({"type": "skill", "msg": f"{u.word} 回调：{ahead.word} +2 攻"})
+        elif u.skill == "firewall":
+            u._armor = int(getattr(u, "_armor", 0)) + 2
+            self._emit({"type": "skill", "msg": f"{u.word} 隔离：护甲 +2"})
+        elif u.skill == "sentinel":
+            u._shield = 2
+            self._emit({"type": "skill", "msg": f"{u.word} 限流就绪"})
         elif u.skill == "mutex":
             u._hp_lock = 1
             self._emit({"type": "skill", "msg": f"{u.word} 互斥锁就绪"})

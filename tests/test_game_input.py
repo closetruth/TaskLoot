@@ -341,6 +341,29 @@ class WordArenaRosterAndFxTests(unittest.TestCase):
         bad = [w for w in WORDS if w.skill not in referenced]
         self.assertEqual(bad, [], f"技能 key 未实现: {[(w.word, w.skill) for w in bad]}")
 
+    def test_skill_keys_unique(self):
+        """每个角色的 skill key 唯一：不允许两个角色共用同一技能。"""
+        seen = {}
+        dup = []
+        for w in WORDS:
+            if w.skill in seen:
+                dup.append((w.word, seen[w.skill], w.skill))
+            else:
+                seen[w.skill] = w.word
+        self.assertEqual(dup, [], f"技能 key 重复: {dup}")
+
+    def test_skill_desc_unique(self):
+        """技能描述唯一：即使 key 不同也不允许换皮同效的雷同文案。"""
+        seen = {}
+        dup = []
+        for w in WORDS:
+            key = (w.skill_cn or "").strip()
+            if key in seen:
+                dup.append((w.word, seen[key], key))
+            else:
+                seen[key] = w.word
+        self.assertEqual(dup, [], f"技能描述重复: {dup}")
+
     def test_fx_state_no_crash(self):
         """战斗 fx 状态在无战斗时不崩、可清理。"""
         g = WordArenaGame(_session())
@@ -480,20 +503,20 @@ class WordArenaSimultaneousBattleTests(unittest.TestCase):
             sides = {h.get("target_side") for h in ev.get("hits") or []}
             self.assertEqual(sides, {"p", "e"})
 
-    def test_mybatis_targets_lowest_hp(self):
-        """mybatis：打血最少目标且伤害+2。"""
+    def test_mybatis_targets_lowest_atk(self):
+        """mybatis：打攻击最低目标且伤害+2（与 sql 的血量最低互补）。"""
         g = self.game
         g._click_start_game()
         mb = Unit.from_spec(next(w for w in WORDS if w.skill == "mybatis"))
         mb.atk, mb.hp, mb.max_hp = 2, 20, 20
-        e1, e2 = _plain(WORDS[1], 1, 10), _plain(WORDS[2], 1, 3)
+        e1, e2 = _plain(WORDS[1], 4, 10), _plain(WORDS[2], 1, 10)
         g.team[0] = mb
         g.enemy_team = [e1, e2]
         g._start_battle()
         first = _clashes(g.battle_events)[0]
         p_hits = [h for h in first.get("hits") or [] if h.get("attacker_side") == "p"]
         self.assertTrue(p_hits)
-        self.assertEqual(p_hits[0].get("target_slot"), 1, "mybatis 应打血最少(槽1)")
+        self.assertEqual(p_hits[0].get("target_slot"), 1, "mybatis 应打攻击最低(槽1)")
         self.assertGreaterEqual(p_hits[0].get("damage", 0), 4, "伤害应含 +2")
 
     def test_sentinel_shield_blocks_two(self):
