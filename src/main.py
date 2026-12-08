@@ -351,13 +351,13 @@ class Application(QObject):
         logger.info("领取子目标「%s」: gold=%.1f diamond=%.1f", title, reward.gold, reward.diamond)
         self._notify_subtask_claim(reward, title=title)
 
-        from .ui.slot_machine import SlotMachineDialog, SlotPrizes
+        from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
 
         base = reward if reward is not None else Reward()
 
         def _apply_slot_prizes(prizes: object) -> None:
             if isinstance(prizes, SlotPrizes):
-                prizes.apply(self.state.inventory)
+                deliver_slot_prizes(prizes, self.state.inventory)
                 self.widget.kick_currency_display()
 
         dialog = SlotMachineDialog(base, task_title=f"子目标完成 · {title}", parent=self.widget)

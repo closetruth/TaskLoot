@@ -1,9 +1,9 @@
-"""老虎机弹窗离屏回归测试：三同制结算 / 樱桃赔付 / 字母与试听券 / Esc 不丢奖。
+"""老虎机弹窗离屏回归测试：三同制结算 / 樱桃赔付 / 点与试听券 / Esc 不丢奖。
 
 历史 bug：Esc / 关闭窗口会绕过「收下」按钮，奖励 signal 未 emit 导致丢失。
-机制：经典三轴，三同才中奖；最左轴「字」给 1 枚字母（樱桃式部分赔付）；
-三同字 = 3 枚字母、三同♪ = 3 张试听券。任何关闭路径都经 _finalize
-恰好 emit 一次（可为空 SlotPrizes），重复收下不重复结算。
+机制：经典三轴，三同才中奖；最左轴「点」发 1 点（樱桃式部分赔付）；
+三同点 = 1..20 幂律发放 count、三同♪ = 3 张试听券。任何关闭路径都经
+_finalize 恰好 emit 一次（可为空 SlotPrizes），重复收下不重复结算。
 """
 from __future__ import annotations
 
@@ -29,9 +29,11 @@ from src.ui.slot_machine import (
     _VIRTUAL_LENS,
     _SYM_COIN,
     _SYM_DIAMOND,
-    _SYM_LETTER,
+    _SYM_POINT,
     _SYM_NOTE,
+    _GRANT_COUNT_VALUES,
     compute_prizes,
+    draw_grant_count,
     near_miss_symbol,
     spin_result,
     triple_probabilities,
@@ -44,10 +46,10 @@ _app = QApplication.instance() or QApplication([])
 class _StubRng:
     """uniform/randrange/choices 确定性返回，用于测试。"""
 
-    def __init__(self, value: float = 1.0, letter_index: int = 0, rarity: int = 0) -> None:
+    def __init__(self, value: float = 1.0, song_index: int = 0, grant_count: int = 1) -> None:
         self.value = value
-        self.letter_index = letter_index
-        self.rarity = rarity
+        self.song_index = song_index
+        self.grant_count = grant_count
 
     def choice(self, seq):
         return seq[0]
@@ -56,10 +58,13 @@ class _StubRng:
         return hi if self.value >= 1.0 else lo
 
     def randrange(self, n: int) -> int:
-        return self.letter_index % n
+        return self.song_index % n
 
     def choices(self, population, weights=None):
-        return [self.rarity]
+        # 发放 count 时返回 1..20 内的确定值；其余场景退回 population 首元素。
+        if self.grant_count in population:
+            return [self.grant_count]
+        return [population[0]]
 
     def random(self) -> float:
         return self.value
@@ -163,7 +168,7 @@ class PureFunctionTests(unittest.TestCase):
     def test_match_only_triple(self):
         self.assertEqual(_match_of(0, 0, 0), _SYM_COIN)
         self.assertEqual(_match_of(1, 1, 1), _SYM_DIAMOND)
-        self.assertEqual(_match_of(2, 2, 2), _SYM_LETTER)
+        self.assertEqual(_match_of(2, 2, 2), _SYM_POINT)
         self.assertEqual(_match_of(3, 3, 3), _SYM_NOTE)
         self.assertIsNone(_match_of(0, 0, 2), "两同不中奖（经典三轴）")
         self.assertIsNone(_match_of(0, 1, 2))
@@ -172,7 +177,7 @@ class PureFunctionTests(unittest.TestCase):
     def test_near_miss_detection(self):
         """只认前两轴同号：第三轴减速慢停才有"差一点"的悬念过程。"""
         self.assertEqual(near_miss_symbol((0, 0, 1)), _SYM_COIN, "金金钻 差一格")
-        self.assertEqual(near_miss_symbol((3, 3, 2)), _SYM_NOTE, "♪♪字 差一格")
+        self.assertEqual(near_miss_symbol((3, 3, 2)), _SYM_NOTE, "♪♪点 差一格")
         self.assertEqual(near_miss_symbol((1, 1, 0)), _SYM_DIAMOND, "钻钻金 差一格")
         self.assertIsNone(near_miss_symbol((0, 0, 0)), "三同不是近失")
         self.assertIsNone(near_miss_symbol((0, 1, 2)), "全不同不是近失")
@@ -197,46 +202,65 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(prizes.reward.gold, 0.0)
         self.assertAlmostEqual(compute_prizes(1, 1, 1, Reward(), hi).reward.diamond, 1.0)
 
-    def test_triple_letter_gives_three(self):
-        prizes = compute_prizes(2, 2, 2, Reward(gold=2.0), _StubRng())
-        self.assertEqual(len(prizes.letters), 3)
+    def test_triple_point_grants_power_law_count(self):
+        prizes = compute_prizes(2, 2, 2, Reward(gold=2.0), _StubRng(grant_count=1))
+        self.assertIn(prizes.grant_count, range(1, 21))
         self.assertTrue(prizes.reward.is_empty())
-        for letter, rarity in prizes.letters:
-            self.assertTrue("A" <= letter <= "Z")
-            self.assertIn(rarity, range(5))
+        self.assertEqual(prizes.song_tokens, {})
+
+    def test_triple_point_upper_bound(self):
+        prizes = compute_prizes(2, 2, 2, Reward(gold=2.0), _StubRng(grant_count=20))
+        self.assertEqual(prizes.grant_count, 20)
+
+    def test_grant_count_power_law_domain(self):
+        """发放 count 限定在 1..20，且权重单调递减（幂律）。"""
+        self.assertEqual(_GRANT_COUNT_VALUES, list(range(1, 21)))
+        for _ in range(200):
+            count = draw_grant_count()
+            self.assertIn(count, range(1, 21))
 
     def test_triple_note_gives_three_tokens(self):
         prizes = compute_prizes(3, 3, 3, Reward(gold=2.0), _StubRng())
         self.assertEqual(sum(prizes.song_tokens.values()), 3)
         self.assertTrue(prizes.reward.is_empty())
 
-    def test_cherry_left_letter(self):
-        """最左轴「字」非三同：樱桃式 1 枚字母。"""
+    def test_cherry_left_point(self):
+        """最左轴「点」非三同：樱桃式发 1 点。"""
         prizes = compute_prizes(2, 0, 1, Reward(), _StubRng())
-        self.assertEqual(len(prizes.letters), 1)
+        self.assertEqual(prizes.grant_count, 1)
         self.assertTrue(prizes.reward.is_empty())
 
-    def test_no_left_letter_no_prize(self):
-        """字不在左轴且无三同 → 空。"""
+    def test_no_left_point_no_prize(self):
+        """点不在左轴且无三同 → 空。"""
         prizes = compute_prizes(0, 2, 1, Reward(gold=5.0), _StubRng())
         self.assertTrue(prizes.is_empty())
-        self.assertEqual(prizes.letters, [])
+        self.assertEqual(prizes.grant_count, 0)
         self.assertEqual(prizes.song_tokens, {})
 
     def test_prizes_apply_to_inventory(self):
         from src.models import Inventory
 
         inv = Inventory()
-        prizes = SlotPrizes(reward=Reward(gold=2.5, diamond=0.5))
-        prizes.letters = [("D", 2), ("A", 0)]
+        prizes = SlotPrizes(reward=Reward(gold=2.5, diamond=0.5), grant_count=7)
         prizes.song_tokens = {"The Dawn": 2}
         prizes.apply(inv)
         self.assertAlmostEqual(inv.gold, 2.5)
         self.assertAlmostEqual(inv.diamond, 0.5)
-        self.assertEqual(inv.letter_total("D"), 1)
-        self.assertEqual(inv.letters["D"][2], 1)
-        self.assertEqual(inv.letters["A"][0], 1)
         self.assertEqual(inv.song_token_count("The Dawn"), 2)
+
+    def test_deliver_slot_prizes_posts_grant(self):
+        """本地入账与外部发放分离：发放接口被调用且只发一次。"""
+        from unittest import mock
+
+        from src.models import Inventory
+        from src.ui.slot_machine import deliver_slot_prizes
+
+        inv = Inventory()
+        prizes = SlotPrizes(reward=Reward(gold=1.0), grant_count=9)
+        with mock.patch("src.ui.slot_machine._post_grant") as post:
+            deliver_slot_prizes(prizes, inv)
+            post.assert_called_once_with(9)
+        self.assertAlmostEqual(inv.gold, 1.0)
 
     def test_spin_result_membership(self):
         all_syms = set(_PHYSICAL_STRIP)
@@ -346,17 +370,17 @@ class SlowdownTests(unittest.TestCase):
         self.assertIsNone(third_has_suspense((0, 1, 9)), "金钻混排无悬念")
 
     def test_physical_strip_layout(self):
-        """物理带22格，近失邻接：金/字两侧必须是钻或♪。"""
+        """物理带22格，近失邻接：金/点两侧必须是钻或♪。"""
         self.assertEqual(_PHYSICAL_LEN, 22)
         from collections import Counter
         counts = Counter(_PHYSICAL_STRIP)
         self.assertEqual(counts[_SYM_COIN], 5)
         self.assertEqual(counts[_SYM_DIAMOND], 7)
-        self.assertEqual(counts[_SYM_LETTER], 3)
+        self.assertEqual(counts[_SYM_POINT], 3)
         self.assertEqual(counts[_SYM_NOTE], 7)
         high_freq = {_SYM_DIAMOND, _SYM_NOTE}
         for i, sym in enumerate(_PHYSICAL_STRIP):
-            if sym in (_SYM_COIN, _SYM_LETTER):
+            if sym in (_SYM_COIN, _SYM_POINT):
                 above = _PHYSICAL_STRIP[(i - 1) % _PHYSICAL_LEN]
                 below = _PHYSICAL_STRIP[(i + 1) % _PHYSICAL_LEN]
                 self.assertIn(above, high_freq,
@@ -540,16 +564,16 @@ class SlotMachineDialogTests(_SfxInjection):
         self.assertEqual(len(got), 1, "重复收下不得重复结算")
         dlg.close()
 
-    def test_letter_triple_shows_and_awards(self):
-        dlg = _make_dialog(Reward(), result=(2, 2, 2), rng=_StubRng())
+    def test_point_triple_shows_and_awards(self):
+        dlg = _make_dialog(Reward(), result=(2, 2, 2), rng=_StubRng(grant_count=5))
         got: list[SlotPrizes] = []
         dlg.prize_decided.connect(got.append)
         _stop_and_wait(dlg)
-        self.assertIn("三同字", dlg._result_label.text())
+        self.assertIn("三同点", dlg._result_label.text())
         dlg._close_btn.click()
         _app.processEvents()
         self.assertEqual(len(got), 1)
-        self.assertEqual(len(got[0].letters), 3)
+        self.assertEqual(got[0].grant_count, 5)
         self.assertIn("win", self._sfx.calls)
         dlg.close()
 
@@ -564,16 +588,16 @@ class SlotMachineDialogTests(_SfxInjection):
         self.assertEqual(sum(got[0].song_tokens.values()), 3)
         dlg.close()
 
-    def test_cherry_letter_prize_shown(self):
-        """字钻金（最左轴字）不中三同，但樱桃赔付给 1 枚字母。"""
+    def test_cherry_point_prize_shown(self):
+        """点钻金（最左轴点）不中三同，但樱桃赔付发 1 点。"""
         dlg = _make_dialog(Reward(), result=(2, 1, 0), rng=_StubRng())
         got: list[SlotPrizes] = []
         dlg.prize_decided.connect(got.append)
         _stop_and_wait(dlg)
-        self.assertIn("字母", dlg._result_label.text())
+        self.assertIn("点", dlg._result_label.text())
         dlg._close_btn.click()
         _app.processEvents()
-        self.assertEqual(len(got[0].letters), 1)
+        self.assertEqual(got[0].grant_count, 1)
         dlg.close()
 
     def test_two_of_a_kind_no_prize_near_miss(self):

@@ -6,13 +6,13 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 from .models import Reward
 from .task_manager import TaskManager
 from .ui.confirm import ask_yes_no
-from .ui.slot_machine import SlotMachineDialog, SlotPrizes
+from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
 
 
 def _apply_slot_prizes(manager: TaskManager, prizes: SlotPrizes) -> None:
-    """老虎机产出（钱/字母/试听券）入账。"""
+    """老虎机产出（钱/点/试听券）入账 + 外部发放。"""
     if isinstance(prizes, SlotPrizes):
-        prizes.apply(manager.state.inventory)
+        deliver_slot_prizes(prizes, manager.state.inventory)
 
 
 def try_complete_goal(parent: QWidget, manager: TaskManager, task_id: str) -> bool:

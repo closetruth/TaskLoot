@@ -1,14 +1,17 @@
 """老虎机弹窗：完成目标 / 领取宝箱时弹出，转出额外奖励。
 
-经典三轴机制：三同才中奖（金/钻/字母/音符四种面）。
-「字」在最左轴额外给 1 枚字母（真机"樱桃"式部分赔付，总中奖率 ~25%）。
+经典三轴机制：三同才中奖（金/钻/点/音符四种面）。
+「点」在最左轴额外发 1 点（真机"樱桃"式部分赔付，总中奖率 ~25%）。
 结果与奖励在构造时一次性生成（纯展示 + 提前结算）：任何路径关闭
 （收下 / Esc / 关窗）都会经 _finalize 恰好结算一次，奖励不丢。
 """
 from __future__ import annotations
 
+import json
+import logging
 import math
 import random
+import urllib.request
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
@@ -38,6 +41,8 @@ from .qt import center_dialog_on_parent
 from .styles import DARK_BASE_QSS, TEXT_MUTED
 from ..text import format_amount, format_reward_gain
 
+logger = logging.getLogger(__name__)
+
 SLOT_QSS = DARK_BASE_QSS + f"""
 QLabel#SlotTitle {{ font-size: 16px; font-weight: 600; }}
 QLabel#SlotSub {{ color: {TEXT_MUTED}; font-size: 12px; }}
@@ -53,12 +58,12 @@ QPushButton#StopBtn:disabled {{ color: #5a5e6e; border-color: #2a2d38; }}
 
 _SYM_COIN = 0
 _SYM_DIAMOND = 1
-_SYM_LETTER = 2   # 字：给字母
+_SYM_POINT = 2   # 点：发外部 count（经 /api/grant 发放）
 _SYM_NOTE = 3     # ♪：给试听券
 
 # ── 物理带（22格，3轴共用，玩家看到的滚动画面）──
-# 近失邻接：每个金/字两侧都是钻或♪（高频符号），擦线而过效果最大化。
-# 金5(22.7%) 钻7(31.8%) 字3(13.6%) ♪7(31.8%)
+# 近失邻接：每个金/点两侧都是钻或♪（高频符号），擦线而过效果最大化。
+# 金5(22.7%) 钻7(31.8%) 点3(13.6%) ♪7(31.8%)
 _PHYSICAL_STRIP = (
     0, 1, 3, 2, 1, 0, 3, 1, 3, 0,
     1, 3, 0, 1, 2, 3, 1, 0, 3, 1,
@@ -67,11 +72,11 @@ _PHYSICAL_STRIP = (
 _PHYSICAL_LEN = len(_PHYSICAL_STRIP)
 
 # ── 虚拟带（72格×3轴，RNG取样源，决定真实停轴概率）──
-# 轴1: 金22 钻6 字24 ♪20  →  P(金)30.6% P(钻)8.3% P(字)33.3% P(♪)27.8%
-# 轴2: 金16 钻4 字22 ♪30  →  P(金)22.2% P(钻)5.6% P(字)30.6% P(♪)41.7%
-# 轴3: 金6  钻2 字18 ♪46  →  P(金)8.3%  P(钻)2.8% P(字)25.0% P(♪)63.9%
-# 三同概率：金0.57% 钻0.013% 字2.55% ♪7.40%  合计~10.5%
-# ♪♪♪最频繁→LDW持续小胜感；金/字极稀有→中了更兴奋
+# 轴1: 金22 钻6 点24 ♪20  →  P(金)30.6% P(钻)8.3% P(点)33.3% P(♪)27.8%
+# 轴2: 金16 钻4 点22 ♪30  →  P(金)22.2% P(钻)5.6% P(点)30.6% P(♪)41.7%
+# 轴3: 金6  钻2 点18 ♪46  →  P(金)8.3%  P(钻)2.8% P(点)25.0% P(♪)63.9%
+# 三同概率：金0.57% 钻0.013% 点2.55% ♪7.40%  合计~10.5%
+# ♪♪♪最频繁→LDW持续小胜感；金/点极稀有→中了更兴奋
 # 第三轴金仅8.3%→"差一格就三同金"的近失感更强（虚拟转轮欺骗性）
 _VIRTUAL_STRIPS = (
     (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -92,13 +97,13 @@ _VIRTUAL_LENS = tuple(len(s) for s in _VIRTUAL_STRIPS)
 _SYM_CHAR = {
     _SYM_COIN: "金",
     _SYM_DIAMOND: "钻",
-    _SYM_LETTER: "字",
+    _SYM_POINT: "点",
     _SYM_NOTE: "♪",
 }
 _SYM_COLOR = {
     _SYM_COIN: "#f5c842",
     _SYM_DIAMOND: "#5ec8f2",
-    _SYM_LETTER: "#7dcc96",   # 与宝箱稀有度"罕见"同系的绿
+    _SYM_POINT: "#ff9f43",    # 橙：点数，与金(黄)/钻(青)区分
     _SYM_NOTE: "#c9a0ff",     # 紫
 }
 _SYM_COLOR_Q = {k: QColor(v) for k, v in _SYM_COLOR.items()}
@@ -107,7 +112,7 @@ _SYM_COLOR_Q = {k: QColor(v) for k, v in _SYM_COLOR.items()}
 _SYM_COLOR_ON_LIGHT = {
     _SYM_COIN: "#8a6400",
     _SYM_DIAMOND: "#0b6e96",
-    _SYM_LETTER: "#1f7a45",
+    _SYM_POINT: "#b3541e",
     _SYM_NOTE: "#6b3fc0",
 }
 _SYM_COLOR_LIGHT_Q = {k: QColor(v) for k, v in _SYM_COLOR_ON_LIGHT.items()}
@@ -116,7 +121,7 @@ _SYM_COLOR_LIGHT_Q = {k: QColor(v) for k, v in _SYM_COLOR_ON_LIGHT.items()}
 _SYM_EMOJI = {
     _SYM_COIN: "\U0001F4B0",            # 💰 金币（Unicode 6.0，Win7+ 均有）
     _SYM_DIAMOND: "\U0001F48E",         # 💎 钻石
-    _SYM_LETTER: "\U0001F170\uFE0F",    # 🅰️ 字母 A
+    _SYM_POINT: "\U0001F3AF",           # 🎯 点（目标/积分）
     _SYM_NOTE: "\U0001F3B5",            # 🎵 音符
 }
 _EMOJI_FAMILIES = ("Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji")
@@ -152,20 +157,28 @@ def _emoji_usable(sym: int) -> bool:
     _emoji_ok[sym] = ok
     return ok
 
-# 三同倍率（金/钻作用于 base 对应币种）；字/♪ 三同给固定数量
+# 三同倍率（金/钻作用于 base 对应币种）；点/♪ 三同给固定/幂律数量
 _TRIPLE_PAYOUTS = {
     _SYM_COIN: (1.5, 4.0),
     _SYM_DIAMOND: (0.3, 1.0),
 }
-_TRIPLE_LETTER_COUNT = 3   # 三同字 → 3 枚字母（各自独立抽稀有度）
 _TRIPLE_NOTE_COUNT = 3     # 三同♪ → 3 张试听券
-_LEFT_LETTER_FLOOR = 1     # 最左轴"字"的樱桃赔付：1 枚字母
+_LEFT_POINT_FLOOR = 1      # 最左轴"点"的樱桃赔付：1 点
 _FALLBACK_BASE = 1.0       # base 该币种为 0 时的兜底基准（宝箱场景也有实奖）
 
-# 字母开出时的稀有度权重：普通/罕见/稀有/史诗/传奇
-_LETTER_RARITY_WEIGHTS = (55, 25, 13, 5, 2)
-_LETTER_RARITY_NAMES = ("普通", "罕见", "稀有", "史诗", "传奇")
-_LETTER_RARITY_COLORS = ("#c8c0b4", "#7dcc96", "#7aa2ff", "#c9a0ff", "#ffd56a")
+# 「点」发放的 count：离散幂律（Zipf）分布，值域 1..20。
+# 权重 w(k) = k ** (-alpha)，alpha 越大越集中在小数、长尾越稀有。
+_GRANT_COUNT_MIN = 1
+_GRANT_COUNT_MAX = 20
+_GRANT_COUNT_ALPHA = 2.0
+_GRANT_COUNT_VALUES = list(range(_GRANT_COUNT_MIN, _GRANT_COUNT_MAX + 1))
+_GRANT_COUNT_WEIGHTS = tuple(
+    float(v) ** (-_GRANT_COUNT_ALPHA) for v in _GRANT_COUNT_VALUES
+)
+
+# 「点」的外部发放接口。
+_GRANT_URL = "http://127.0.0.1:8000/api/grant"
+_GRANT_TIMEOUT = 2.0
 
 _TICK_MS = 16             # 60fps 连续滚动
 _SPIN_CELLS_PER_SEC = 18.0  # 满速滚动速度（格/秒），加速段升到它、刹车段从它回落
@@ -193,7 +206,7 @@ _SUSPENSE_STOP_SCALE = {
     _SYM_NOTE:    1.25,
     _SYM_DIAMOND: 1.25,
     _SYM_COIN:    1.15,
-    _SYM_LETTER:  1.15,
+    _SYM_POINT:  1.15,
 }
 _NORMAL_STEP = _SPIN_CELLS_PER_SEC * _TICK_MS / 1000.0  # 满速每帧步长
 # 起步加速段：与减速段同一套节奏（第一轴 4s），速度按 S 曲线（3t²-2t³）
@@ -221,31 +234,31 @@ _NEAR_MISS_WEIGHTS = {
     _SYM_NOTE:    3,
     _SYM_DIAMOND: 3,
     _SYM_COIN:    2,
-    _SYM_LETTER:  1,
+    _SYM_POINT:  1,
 }
 _NEAR_MISS_TEXTS = {
     _SYM_NOTE:    "就差一点！",
     _SYM_DIAMOND: "就差一点！",
     _SYM_COIN:    "差一点！",
-    _SYM_LETTER:  "差一点",
+    _SYM_POINT:  "差一点",
 }
 _NEAR_MISS_COLORS = {
     _SYM_NOTE:    "#ff6b6b",
     _SYM_DIAMOND: "#ff6b6b",
     _SYM_COIN:    "#ff9f43",
-    _SYM_LETTER:  "#5a5e6e",
+    _SYM_POINT:  "#5a5e6e",
 }
 _NEAR_MISS_SIZES = {
     _SYM_NOTE:    18,
     _SYM_DIAMOND: 18,
     _SYM_COIN:    15,
-    _SYM_LETTER:  12,
+    _SYM_POINT:  12,
 }
 _NEAR_MISS_BLINKS = {
     _SYM_NOTE:    7,
     _SYM_DIAMOND: 7,
     _SYM_COIN:    5,
-    _SYM_LETTER:  3,
+    _SYM_POINT:  3,
 }
 
 # 悬念轴（前两轴同号）：沿用同一套曲线，只是时长按符号再放大。
@@ -253,7 +266,7 @@ _SUSPENSE_HEARTBEAT = {
     _SYM_NOTE:    True,
     _SYM_DIAMOND: True,
     _SYM_COIN:    False,
-    _SYM_LETTER:  False,
+    _SYM_POINT:  False,
 }
 
 
@@ -341,33 +354,56 @@ def physical_strip_probabilities() -> dict[int, float]:
 
 @dataclass
 class SlotPrizes:
-    """老虎机一次转动的全部产出：钱 + 字母 + 试听券。"""
+    """老虎机一次转动的全部产出：钱 + 点 + 试听券。"""
 
     reward: Reward = field(default_factory=Reward)
-    # [(字母, 稀有度 0-4), ...]
-    letters: List[Tuple[str, int]] = field(default_factory=list)
+    # 「点」三同/樱桃赔付要发放的外部 count（1..20 幂律；樱桃固定 1）
+    grant_count: int = 0
     # {歌名: 张数}
     song_tokens: dict = field(default_factory=dict)
 
     def is_empty(self) -> bool:
-        return self.reward.is_empty() and not self.letters and not self.song_tokens
+        return self.reward.is_empty() and not self.grant_count and not self.song_tokens
 
     def apply(self, inventory: Inventory) -> None:
-        """全部入账（空奖励天然无害）。"""
+        """全部入账（空奖励天然无害）。
+
+        注意：grant_count 是外部发放，不写入背包，走 deliver_slot_prizes。
+        """
         if not self.reward.is_empty():
             inventory.add(self.reward)
-        for letter, rarity in self.letters:
-            inventory.add_letter(letter, rarity)
         for name, count in self.song_tokens.items():
             inventory.add_song_token(name, count)
 
 
-def draw_letter_prize(rng: Optional[random.Random] = None) -> Tuple[str, int]:
-    """开出一枚随机字母 + 加权稀有度。"""
+def draw_grant_count(rng: Optional[random.Random] = None) -> int:
+    """从 1..20 的离散幂律（Zipf）分布抽一个发放 count。"""
     r = rng if rng is not None else random.Random()
-    letter = chr(ord("A") + r.randrange(26))
-    rarity = r.choices(range(5), weights=_LETTER_RARITY_WEIGHTS)[0]
-    return letter, int(rarity)
+    return int(r.choices(_GRANT_COUNT_VALUES, weights=_GRANT_COUNT_WEIGHTS)[0])
+
+
+def _post_grant(count: int) -> bool:
+    """POST /api/grant 发放 count；失败只记日志，不抛异常、不阻塞主流程。"""
+    data = json.dumps({"count": int(count)}).encode("utf-8")
+    req = urllib.request.Request(
+        _GRANT_URL,
+        data=data,
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=_GRANT_TIMEOUT) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        logger.warning("grant 接口请求失败", exc_info=True)
+        return False
+
+
+def deliver_slot_prizes(prizes: SlotPrizes, inventory: Inventory) -> None:
+    """老虎机产出的统一发放入口：背包入账 + 外部 count 发放。"""
+    prizes.apply(inventory)
+    if prizes.grant_count > 0:
+        _post_grant(prizes.grant_count)
 
 
 def song_names() -> List[str]:
@@ -387,8 +423,8 @@ def compute_prizes(
     """按结果结算全部产出。
 
     - 三同金/钻：金/钻倍率（作用于 base 对应币种，空 base 兜底 1.0）
-    - 三同字：3 枚字母；三同♪：3 张随机歌曲试听券
-    - 最左轴是「字」（非三同）：1 枚字母（樱桃式部分赔付）
+    - 三同点：发放 count（1..20 离散幂律）；三同♪：3 张随机歌曲试听券
+    - 最左轴是「点」（非三同）：发放 1 点（樱桃式部分赔付）
     """
     r = rng if rng is not None else random.Random()
     base = base_reward if base_reward is not None else Reward()
@@ -403,8 +439,8 @@ def compute_prizes(
             eff = base.diamond if base.diamond > 0 else _FALLBACK_BASE
             prizes.reward = Reward(diamond=round(eff * r.uniform(lo, hi), 2))
         return prizes
-    if triple == _SYM_LETTER:
-        prizes.letters = [draw_letter_prize(r) for _ in range(_TRIPLE_LETTER_COUNT)]
+    if triple == _SYM_POINT:
+        prizes.grant_count = draw_grant_count(r)
         return prizes
     if triple == _SYM_NOTE:
         names = song_names()
@@ -413,9 +449,9 @@ def compute_prizes(
                 name = names[r.randrange(len(names))]
                 prizes.song_tokens[name] = prizes.song_tokens.get(name, 0) + 1
         return prizes
-    # 樱桃式：最左轴是「字」就小赔一枚字母
-    if s0 == _SYM_LETTER:
-        prizes.letters = [draw_letter_prize(r) for _ in range(_LEFT_LETTER_FLOOR)]
+    # 樱桃式：最左轴是「点」就小发 1 点
+    if s0 == _SYM_POINT:
+        prizes.grant_count = _LEFT_POINT_FLOOR
     return prizes
 
 
@@ -1022,12 +1058,12 @@ class SlotMachineDialog(QDialog):
             for i in range(3):
                 if self._result[i] == triple:
                     self._reels[i].set_flash(_SYM_COLOR[triple])
-        elif prizes.letters:
-            # 樱桃赔付（最左轴字）：只亮左轴一格，小奖的克制感
-            self._reels[0].set_flash(_SYM_COLOR[_SYM_LETTER])
+        elif prizes.grant_count:
+            # 樱桃赔付（最左轴点）：只亮左轴一格，小奖的克制感
+            self._reels[0].set_flash(_SYM_COLOR[_SYM_POINT])
         if not prizes.is_empty():
             text = self._prize_text(triple, prizes)
-            color = _SYM_COLOR[triple] if triple is not None else _SYM_COLOR[_SYM_LETTER]
+            color = _SYM_COLOR[triple] if triple is not None else _SYM_COLOR[_SYM_POINT]
             if sfx is not None:
                 sfx.play_slot_win()
         else:
@@ -1054,7 +1090,7 @@ class SlotMachineDialog(QDialog):
         return near_miss_symbol(self._result) is not None
 
     def _prize_text(self, triple: Optional[int], prizes: SlotPrizes) -> str:
-        """多行结果文案：线奖 / 字母 / 试听券。"""
+        """多行结果文案：线奖 / 点 / 试听券。"""
         lines: List[str] = []
         if triple in (_SYM_COIN, _SYM_DIAMOND) and not prizes.reward.is_empty():
             amount = (
@@ -1062,18 +1098,14 @@ class SlotMachineDialog(QDialog):
             )
             currency = "金币" if triple == _SYM_COIN else "钻石"
             lines.append(f"三同{_SYM_CHAR[triple]}！额外 +{format_amount(amount)} {currency}")
-        elif triple == _SYM_LETTER:
-            lines.append(f"三同字！开出 {len(prizes.letters)} 枚字母")
+        elif triple == _SYM_POINT:
+            lines.append(f"三同点！发放 {prizes.grant_count} 点")
         elif triple == _SYM_NOTE:
             total = sum(prizes.song_tokens.values())
             lines.append(f"三同♪！获得 {total} 张试听券")
-        # 字母列表（含樱桃赔付）
-        if prizes.letters:
-            parts = [
-                f"{letter}（{_LETTER_RARITY_NAMES[r]}）" for letter, r in prizes.letters
-            ]
-            prefix = "字母 " if triple != _SYM_LETTER else ""
-            lines.append(prefix + "、".join(parts))
+        # 「点」樱桃赔付（三同点已在上面展示，不再重复）
+        if prizes.grant_count and triple != _SYM_POINT:
+            lines.append(f"点 ×{prizes.grant_count}")
         # 试听券列表
         if prizes.song_tokens:
             parts = [f"{name}×{n}" for name, n in prizes.song_tokens.items()]
@@ -1186,10 +1218,10 @@ _SYM_FROM_CHAR = {v: k for k, v in _SYM_CHAR.items()}
 
 
 def _parse_result(text: str) -> Tuple[int, int, int]:
-    """解析调试结果串：000 / 0,0,0 / 金钻字♪。"""
+    """解析调试结果串：000 / 0,0,0 / 金钻点♪。"""
     raw = text.replace(",", "").replace(" ", "")
     if len(raw) != 3:
-        raise ValueError("结果必须是 3 个符号：000 / 0,0,0 / 金钻字♪")
+        raise ValueError("结果必须是 3 个符号：000 / 0,0,0 / 金钻点♪")
     out: List[int] = []
     for ch in raw:
         if ch in _SYM_FROM_CHAR:
@@ -1217,12 +1249,8 @@ def _describe_prizes(prizes: SlotPrizes) -> str:
         parts.append(f"金币 {prizes.reward.gold}")
     if prizes.reward.diamond:
         parts.append(f"钻石 {prizes.reward.diamond}")
-    if prizes.letters:
-        parts.append(
-            "字母 " + "、".join(
-                f"{c}（{_LETTER_RARITY_NAMES[r]}）" for c, r in prizes.letters
-            )
-        )
+    if prizes.grant_count:
+        parts.append(f"点 ×{prizes.grant_count}")
     if prizes.song_tokens:
         parts.append(
             "试听券 " + "、".join(f"{n}×{c}" for n, c in prizes.song_tokens.items())
@@ -1239,7 +1267,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         prog="python -m src.ui.slot_machine",
         description="老虎机独立调试启动器（不加载主程序与存档）",
     )
-    parser.add_argument("result", nargs="?", help="强制结果：000 / 0,0,0 / 金钻字♪；省略则随机")
+    parser.add_argument("result", nargs="?", help="强制结果：000 / 0,0,0 / 金钻点♪；省略则随机")
     parser.add_argument("--gold", type=float, default=1.0, help="基础金币（三同金倍率基准）")
     parser.add_argument("--diamond", type=float, default=0.0, help="基础钻石（三同钻倍率基准）")
     parser.add_argument("--title", default="老虎机调试", help="弹窗标题")

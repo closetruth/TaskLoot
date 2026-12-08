@@ -39,7 +39,7 @@ from .ui.roll_bar import (
     EasedProgressBar,
     SegmentedRollBar,
 )
-from .ui.slot_machine import SlotMachineDialog
+from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
 from .text import (
     format_ops_summary_html,
     format_roll_history_lines_html,
@@ -592,10 +592,8 @@ class FloatingWidget(QWidget):
         dialog.deleteLater()
 
     def _apply_slot_prizes(self, prizes: object) -> None:
-        from .ui.slot_machine import SlotPrizes
-
         if isinstance(prizes, SlotPrizes):
-            prizes.apply(self.state.inventory)
+            deliver_slot_prizes(prizes, self.state.inventory)
             self._paint_global_stats()
 
     def _update_roll_bar(self) -> None:
