@@ -1,7 +1,7 @@
 """老虎机弹窗：完成目标 / 领取宝箱时弹出，转出额外奖励。
 
-经典三轴机制：三同才中奖（金/钻/点/音符四种面）。
-「点」在最左轴额外发 1 点（真机"樱桃"式部分赔付，总中奖率 ~25%）。
+经典三轴机制：三同大奖、任意两同微奖（金/钻/点/音符四种面）。
+前两轴同号仍演出"差一点"的近失悬念，两同微奖刻意保持小额、不抢三同稀缺感。
 结果与奖励在构造时一次性生成（纯展示 + 提前结算）：任何路径关闭
 （收下 / Esc / 关窗）都会经 _finalize 恰好结算一次，奖励不丢。
 """
@@ -163,7 +163,11 @@ _TRIPLE_PAYOUTS = {
     _SYM_DIAMOND: (0.3, 1.0),
 }
 _TRIPLE_NOTE_COUNT = 3     # 三同♪ → 3 张试听券
-_LEFT_POINT_FLOOR = 1      # 最左轴"点"的樱桃赔付：1 点
+# 两同微奖（近失级小奖，三同是大奖）：刻意保持小额，不抢三同稀缺感。
+_TWO_PAIR_GOLD = 0.2       # 两金：金币 base×0.2
+_TWO_PAIR_DIAMOND = 0.05   # 两钻：钻石 base×0.05
+_TWO_PAIR_POINT = 1        # 两点：count 1（幂律只留给三同）
+_TWO_PAIR_NOTE = 1         # 两♪：1 张试听券
 _FALLBACK_BASE = 1.0       # base 该币种为 0 时的兜底基准（宝箱场景也有实奖）
 
 # 「点」发放的 count：离散幂律（Zipf）分布，值域 1..20。
@@ -331,6 +335,21 @@ def near_miss_symbol(result: Tuple[int, int, int]) -> Optional[int]:
     return None
 
 
+def _pair_symbol(s0: int, s1: int, s2: int) -> Optional[int]:
+    """任意两轴同号（非三同）返回该符号；否则 None。
+
+    与 near_miss_symbol 的区别：它认任意两个位置（含后两同/首尾同），
+    用于「两同微奖」发放；近失演出仍只认前两轴（第三轴差一格的悬念画面）。
+    """
+    if s0 == s1 and s2 != s0:
+        return s0
+    if s0 == s2 and s1 != s0:
+        return s0
+    if s1 == s2 and s0 != s1:
+        return s1
+    return None
+
+
 def triple_probabilities() -> dict[int, float]:
     """各三同事件的真实概率（从虚拟带计算）。"""
     probs: dict[int, float] = {}
@@ -357,7 +376,7 @@ class SlotPrizes:
     """老虎机一次转动的全部产出：钱 + 点 + 试听券。"""
 
     reward: Reward = field(default_factory=Reward)
-    # 「点」三同/樱桃赔付要发放的外部 count（1..20 幂律；樱桃固定 1）
+    # 「点」三同/两同要发放的外部 count（三同 1..20 幂律；两同固定 1）
     grant_count: int = 0
     # {歌名: 张数}
     song_tokens: dict = field(default_factory=dict)
@@ -424,7 +443,7 @@ def compute_prizes(
 
     - 三同金/钻：金/钻倍率（作用于 base 对应币种，空 base 兜底 1.0）
     - 三同点：发放 count（1..20 离散幂律）；三同♪：3 张随机歌曲试听券
-    - 最左轴是「点」（非三同）：发放 1 点（樱桃式部分赔付）
+    - 任意两同（非三同）：微奖（金 base×0.2 / 钻 base×0.05 / 点 1 / ♪ 1 张）
     """
     r = rng if rng is not None else random.Random()
     base = base_reward if base_reward is not None else Reward()
@@ -449,9 +468,21 @@ def compute_prizes(
                 name = names[r.randrange(len(names))]
                 prizes.song_tokens[name] = prizes.song_tokens.get(name, 0) + 1
         return prizes
-    # 樱桃式：最左轴是「点」就小发 1 点
-    if s0 == _SYM_POINT:
-        prizes.grant_count = _LEFT_POINT_FLOOR
+    # 两同微奖（任意位置，非三同）
+    pair = _pair_symbol(s0, s1, s2)
+    if pair == _SYM_COIN:
+        eff = base.gold if base.gold > 0 else _FALLBACK_BASE
+        prizes.reward = Reward(gold=round(eff * _TWO_PAIR_GOLD, 2))
+    elif pair == _SYM_DIAMOND:
+        eff = base.diamond if base.diamond > 0 else _FALLBACK_BASE
+        prizes.reward = Reward(diamond=round(eff * _TWO_PAIR_DIAMOND, 2))
+    elif pair == _SYM_POINT:
+        prizes.grant_count = _TWO_PAIR_POINT
+    elif pair == _SYM_NOTE:
+        names = song_names()
+        if names:
+            name = names[r.randrange(len(names))]
+            prizes.song_tokens[name] = _TWO_PAIR_NOTE
     return prizes
 
 
@@ -1052,30 +1083,38 @@ class SlotMachineDialog(QDialog):
         if self._finalized or self._result_shown:
             return
         triple = _match_of(*self._result)
+        pair = _pair_symbol(*self._result)
         prizes = self._prizes
         sfx = _get_sfx()
         if triple is not None:
             for i in range(3):
                 if self._result[i] == triple:
                     self._reels[i].set_flash(_SYM_COLOR[triple])
-        elif prizes.grant_count:
-            # 樱桃赔付（最左轴点）：只亮左轴一格，小奖的克制感
-            self._reels[0].set_flash(_SYM_COLOR[_SYM_POINT])
+        elif pair is not None:
+            # 两同微奖：亮出那对同号的两轴
+            for i in range(3):
+                if self._result[i] == pair:
+                    self._reels[i].set_flash(_SYM_COLOR[pair])
         if not prizes.is_empty():
-            text = self._prize_text(triple, prizes)
-            color = _SYM_COLOR[triple] if triple is not None else _SYM_COLOR[_SYM_POINT]
+            text = self._prize_text(triple, pair, prizes)
+            if triple is not None:
+                color = _SYM_COLOR[triple]
+            elif pair is not None:
+                color = _SYM_COLOR[pair]
+            else:
+                color = TEXT_MUTED
             if sfx is not None:
                 sfx.play_slot_win()
         else:
             text = "没有匹配，本次没有额外奖励"
             color = TEXT_MUTED
-            if self._has_near_miss():
-                # 差一格：静置一拍再揭晓（悬念节拍），音画同步
-                self._near_miss_active = True
-                self._reveal_timer = QTimer(self)
-                self._reveal_timer.setSingleShot(True)
-                self._reveal_timer.timeout.connect(self._reveal_near_miss)
-                self._reveal_timer.start(_NEAR_MISS_DELAY_MS)
+        # 近失演出独立于发奖：前两轴同号即便已发两同微奖，仍保留「差一点」悬念。
+        if self._has_near_miss():
+            self._near_miss_active = True
+            self._reveal_timer = QTimer(self)
+            self._reveal_timer.setSingleShot(True)
+            self._reveal_timer.timeout.connect(self._reveal_near_miss)
+            self._reveal_timer.start(_NEAR_MISS_DELAY_MS)
         self._result_label.setText(text)
         self._result_label.setStyleSheet(
             f"color: {color}; font-size: 14px; font-weight: 600;"
@@ -1086,11 +1125,11 @@ class SlotMachineDialog(QDialog):
         self._result_shown = True
 
     def _has_near_miss(self) -> bool:
-        """无奖但差一格：恰好两轴同号（非三同）。"""
+        """前两轴同号、第三轴差一格（无论是否已发两同微奖）。"""
         return near_miss_symbol(self._result) is not None
 
-    def _prize_text(self, triple: Optional[int], prizes: SlotPrizes) -> str:
-        """多行结果文案：线奖 / 点 / 试听券。"""
+    def _prize_text(self, triple: Optional[int], pair: Optional[int], prizes: SlotPrizes) -> str:
+        """多行结果文案：三同大奖 / 两同微奖 / 试听券。"""
         lines: List[str] = []
         if triple in (_SYM_COIN, _SYM_DIAMOND) and not prizes.reward.is_empty():
             amount = (
@@ -1103,9 +1142,14 @@ class SlotMachineDialog(QDialog):
         elif triple == _SYM_NOTE:
             total = sum(prizes.song_tokens.values())
             lines.append(f"三同♪！获得 {total} 张试听券")
-        # 「点」樱桃赔付（三同点已在上面展示，不再重复）
-        if prizes.grant_count and triple != _SYM_POINT:
-            lines.append(f"点 ×{prizes.grant_count}")
+        elif pair == _SYM_COIN:
+            lines.append(f"两同金！+{format_amount(prizes.reward.gold)} 金币")
+        elif pair == _SYM_DIAMOND:
+            lines.append(f"两同钻！+{format_amount(prizes.reward.diamond)} 钻石")
+        elif pair == _SYM_POINT:
+            lines.append(f"两同点！+{prizes.grant_count} 点")
+        elif pair == _SYM_NOTE:
+            lines.append(f"两同♪！+{sum(prizes.song_tokens.values())} 张试听券")
         # 试听券列表
         if prizes.song_tokens:
             parts = [f"{name}×{n}" for name, n in prizes.song_tokens.items()]

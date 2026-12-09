@@ -1,9 +1,9 @@
-"""老虎机弹窗离屏回归测试：三同制结算 / 樱桃赔付 / 点与试听券 / Esc 不丢奖。
+"""老虎机弹窗离屏回归测试：三同大奖 / 两同微奖 / 点与试听券 / Esc 不丢奖。
 
 历史 bug：Esc / 关闭窗口会绕过「收下」按钮，奖励 signal 未 emit 导致丢失。
-机制：经典三轴，三同才中奖；最左轴「点」发 1 点（樱桃式部分赔付）；
-三同点 = 1..20 幂律发放 count、三同♪ = 3 张试听券。任何关闭路径都经
-_finalize 恰好 emit 一次（可为空 SlotPrizes），重复收下不重复结算。
+机制：三同大奖、任意两同微奖（金 base×0.2 / 钻 base×0.05 / 点 1 / ♪ 1 张）；
+三同点 = 1..20 幂律发放 count、三同♪ = 3 张试听券；前两轴同号仍演出近失悬念。
+任何关闭路径都经 _finalize 恰好 emit 一次（可为空 SlotPrizes），重复收下不重复结算。
 """
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(_match_of(1, 1, 1), _SYM_DIAMOND)
         self.assertEqual(_match_of(2, 2, 2), _SYM_POINT)
         self.assertEqual(_match_of(3, 3, 3), _SYM_NOTE)
-        self.assertIsNone(_match_of(0, 0, 2), "两同不中奖（经典三轴）")
+        self.assertIsNone(_match_of(0, 0, 2), "两同非三同（_match_of 只认三同）")
         self.assertIsNone(_match_of(0, 1, 2))
         self.assertIsNone(_match_of(2, 0, 2))
 
@@ -224,14 +224,33 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(sum(prizes.song_tokens.values()), 3)
         self.assertTrue(prizes.reward.is_empty())
 
-    def test_cherry_left_point(self):
-        """最左轴「点」非三同：樱桃式发 1 点。"""
-        prizes = compute_prizes(2, 0, 1, Reward(), _StubRng())
+    def test_pair_coin_mini_reward(self):
+        """两金（任意位置）→ 金币 base×0.2 微奖。"""
+        prizes = compute_prizes(0, 0, 1, Reward(gold=2.0), _StubRng())
+        self.assertAlmostEqual(prizes.reward.gold, 0.4)
+        self.assertEqual(prizes.reward.diamond, 0.0)
+        self.assertEqual(prizes.grant_count, 0)
+
+    def test_pair_diamond_mini_reward(self):
+        """两钻 → 钻石 base×0.05 微奖。"""
+        prizes = compute_prizes(1, 1, 0, Reward(diamond=5.0), _StubRng())
+        self.assertAlmostEqual(prizes.reward.diamond, 0.25)
+        self.assertEqual(prizes.reward.gold, 0.0)
+
+    def test_pair_point_grants_one(self):
+        """两点（任意位置）→ count 固定 1。"""
+        prizes = compute_prizes(1, 2, 2, Reward(), _StubRng())
         self.assertEqual(prizes.grant_count, 1)
         self.assertTrue(prizes.reward.is_empty())
 
-    def test_no_left_point_no_prize(self):
-        """点不在左轴且无三同 → 空。"""
+    def test_pair_note_gives_one_token(self):
+        """两♪ → 1 张试听券。"""
+        prizes = compute_prizes(3, 1, 3, Reward(), _StubRng())
+        self.assertEqual(sum(prizes.song_tokens.values()), 1)
+        self.assertTrue(prizes.reward.is_empty())
+
+    def test_no_pair_no_prize(self):
+        """全不同且无三同 → 空。"""
         prizes = compute_prizes(0, 2, 1, Reward(gold=5.0), _StubRng())
         self.assertTrue(prizes.is_empty())
         self.assertEqual(prizes.grant_count, 0)
@@ -588,24 +607,25 @@ class SlotMachineDialogTests(_SfxInjection):
         self.assertEqual(sum(got[0].song_tokens.values()), 3)
         dlg.close()
 
-    def test_cherry_point_prize_shown(self):
-        """点钻金（最左轴点）不中三同，但樱桃赔付发 1 点。"""
-        dlg = _make_dialog(Reward(), result=(2, 1, 0), rng=_StubRng())
+    def test_pair_point_prize_shown(self):
+        """点点金：两同点发 1 点。"""
+        dlg = _make_dialog(Reward(), result=(2, 2, 0), rng=_StubRng())
         got: list[SlotPrizes] = []
         dlg.prize_decided.connect(got.append)
         _stop_and_wait(dlg)
-        self.assertIn("点", dlg._result_label.text())
+        self.assertIn("两同点", dlg._result_label.text())
         dlg._close_btn.click()
         _app.processEvents()
         self.assertEqual(got[0].grant_count, 1)
         dlg.close()
 
-    def test_two_of_a_kind_no_prize_near_miss(self):
-        """两同不中奖（经典三轴），触发近失演出。"""
+    def test_pair_reward_keeps_near_miss_reveal(self):
+        """两同金发微奖，但仍保留「差一点」近失演出。"""
         dlg = _make_dialog(Reward(gold=1.0), result=(0, 0, 1))
         got: list[SlotPrizes] = []
         dlg.prize_decided.connect(got.append)
         _stop_and_wait(dlg)
+        self.assertIn("两同金", dlg._result_label.text())
         self.assertNotIn("near", self._sfx.calls, "揭晓前不应立刻播近失音")
         self.assertFalse(dlg._near_miss_label.isVisible())
         _pump(500)
@@ -614,7 +634,7 @@ class SlotMachineDialogTests(_SfxInjection):
         dlg._close_btn.click()
         _app.processEvents()
         self.assertEqual(len(got), 1)
-        self.assertTrue(got[0].is_empty())
+        self.assertAlmostEqual(got[0].reward.gold, 0.2)
         dlg.close()
 
     def test_escape_during_spin_still_awards(self):
@@ -772,7 +792,7 @@ class SlotMachineDialogTests(_SfxInjection):
 
 
 class HighlightTests(_SfxInjection):
-    """中奖高亮：只亮中线格 + 渐亮强度动画 + 樱桃单格高亮。"""
+    """中奖高亮：只亮中线格 + 渐亮强度动画 + 两同双格高亮。"""
 
     def test_flash_animates_strength(self):
         from src.ui.slot_machine import _SYM_COIN, _ReelWidget
@@ -794,17 +814,17 @@ class HighlightTests(_SfxInjection):
             self.assertIsNotNone(reel._flash, "三同格应设高亮色")
         dlg.close()
 
-    def test_cherry_highlights_only_left_reel(self):
-        """樱桃（最左轴字）：只有左轴亮，另外两轴不高亮。"""
-        dlg = _make_dialog(Reward(), result=(2, 1, 0), rng=_StubRng())
+    def test_pair_highlights_matching_reels(self):
+        """两同点：只有那对同号的两轴亮，另一轴不高亮。"""
+        dlg = _make_dialog(Reward(), result=(2, 2, 0), rng=_StubRng())
         _stop_and_wait(dlg)
-        self.assertIsNotNone(dlg._reels[0]._flash, "樱桃应亮左轴")
-        self.assertIsNone(dlg._reels[1]._flash, "未中轴不应高亮")
-        self.assertIsNone(dlg._reels[2]._flash)
+        self.assertIsNotNone(dlg._reels[0]._flash, "两同轴应亮")
+        self.assertIsNotNone(dlg._reels[1]._flash, "两同轴应亮")
+        self.assertIsNone(dlg._reels[2]._flash, "未同轴不应高亮")
         dlg.close()
 
     def test_no_prize_no_flash(self):
-        dlg = _make_dialog(Reward(gold=1.0), result=(0, 0, 1))
+        dlg = _make_dialog(Reward(gold=1.0), result=(0, 1, 2))
         _stop_and_wait(dlg)
         for reel in dlg._reels:
             self.assertIsNone(reel._flash, "未中奖不应高亮")
