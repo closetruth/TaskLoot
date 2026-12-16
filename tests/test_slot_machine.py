@@ -388,24 +388,70 @@ class SlowdownTests(unittest.TestCase):
         self.assertIsNone(third_has_suspense((0, 2, 9)), "金字 必然无三同，无悬念")
         self.assertIsNone(third_has_suspense((0, 1, 9)), "金钻混排无悬念")
 
+    def test_point_and_note_weights_swapped(self):
+        """点数与♪的虚拟带权重互换：点成高频，♪成稀有。"""
+        probs = triple_probabilities()
+        self.assertAlmostEqual(probs[_SYM_NOTE], 0.02511, places=4)
+        self.assertAlmostEqual(probs[_SYM_POINT], 0.07452, places=4)
+        from collections import Counter
+
+        pairs: Counter[int] = Counter()
+        total = len(_VIRTUAL_STRIPS[0]) * len(_VIRTUAL_STRIPS[1]) * len(_VIRTUAL_STRIPS[2])
+        for s0 in _VIRTUAL_STRIPS[0]:
+            for s1 in _VIRTUAL_STRIPS[1]:
+                for s2 in _VIRTUAL_STRIPS[2]:
+                    if s0 == s1 == s2:
+                        continue
+                    if s0 == s1 or s0 == s2:
+                        pairs[s0] += 1
+                    elif s1 == s2:
+                        pairs[s1] += 1
+        self.assertAlmostEqual(pairs[_SYM_POINT] / total, 0.3393, places=3)
+        self.assertAlmostEqual(pairs[_SYM_NOTE] / total, 0.1840, places=3)
+
     def test_physical_strip_layout(self):
-        """物理带22格，近失邻接：金/点两侧必须是钻或♪。"""
+        """物理带22格，近失邻接：金/♪两侧必须是钻或点。"""
         self.assertEqual(_PHYSICAL_LEN, 22)
         from collections import Counter
         counts = Counter(_PHYSICAL_STRIP)
         self.assertEqual(counts[_SYM_COIN], 5)
         self.assertEqual(counts[_SYM_DIAMOND], 7)
-        self.assertEqual(counts[_SYM_POINT], 3)
-        self.assertEqual(counts[_SYM_NOTE], 7)
-        high_freq = {_SYM_DIAMOND, _SYM_NOTE}
+        self.assertEqual(counts[_SYM_POINT], 7)
+        self.assertEqual(counts[_SYM_NOTE], 3)
+        high_freq = {_SYM_DIAMOND, _SYM_POINT}
         for i, sym in enumerate(_PHYSICAL_STRIP):
-            if sym in (_SYM_COIN, _SYM_POINT):
+            if sym in (_SYM_COIN, _SYM_NOTE):
                 above = _PHYSICAL_STRIP[(i - 1) % _PHYSICAL_LEN]
                 below = _PHYSICAL_STRIP[(i + 1) % _PHYSICAL_LEN]
                 self.assertIn(above, high_freq,
                               f"位置{i}的{sym}上方应为高频符号，实际{above}")
                 self.assertIn(below, high_freq,
                               f"位置{i}的{sym}下方应为高频符号，实际{below}")
+
+    def test_near_miss_and_suspense_follow_high_frequency_symbol(self):
+        """高频符号（点）承担强悬念和重近失反馈，稀有♪轻处理。"""
+        from src.ui.slot_machine import (
+            _NEAR_MISS_BLINKS,
+            _NEAR_MISS_TEXTS,
+            _NEAR_MISS_WEIGHTS,
+            _SUSPENSE_HEARTBEAT,
+            _SUSPENSE_STOP_SCALE,
+        )
+
+        self.assertGreater(
+            _SUSPENSE_STOP_SCALE[_SYM_POINT], _SUSPENSE_STOP_SCALE[_SYM_NOTE]
+        )
+        self.assertGreater(
+            _NEAR_MISS_WEIGHTS[_SYM_POINT], _NEAR_MISS_WEIGHTS[_SYM_NOTE]
+        )
+        self.assertGreater(
+            _NEAR_MISS_BLINKS[_SYM_POINT], _NEAR_MISS_BLINKS[_SYM_NOTE]
+        )
+        self.assertTrue(_SUSPENSE_HEARTBEAT[_SYM_POINT])
+        self.assertFalse(_SUSPENSE_HEARTBEAT[_SYM_NOTE])
+        self.assertNotEqual(
+            _NEAR_MISS_TEXTS[_SYM_POINT], _NEAR_MISS_TEXTS[_SYM_NOTE]
+        )
 
     def test_virtual_strip_symbol_consistency(self):
         """虚拟带中的符号必须是物理带中存在的符号。"""
