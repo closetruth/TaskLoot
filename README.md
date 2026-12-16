@@ -68,7 +68,7 @@ B站地址：https://www.bilibili.com/video/BV1wfbJ6iExF/?spm_id_from=0.0.upload
 - 同一时间只能有一个「进行中」的大目标
 - 有子树时必须选中**文件**并点「开始运行」才会累计；路径会高亮
 - **分解**：文件 → 新文件夹 + 多个新文件（旧进度可单独保留）
-- 暂停 / 关屏 / 休眠 / 约 10 分钟无操作 → 不计时
+- 暂停 / 关屏 / 休眠 / 约 5 分钟无操作 → 不计时
 
 ### 📅 本周运行时段
 
@@ -100,6 +100,16 @@ B站地址：https://www.bilibili.com/video/BV1wfbJ6iExF/?spm_id_from=0.0.upload
 - 开箱：字母数量几何分布（均值约 2）；稀有度按箱子加权；伴生货币右偏
 
 公式与调参：[docs/chest-opening-probabilities.md](docs/chest-opening-probabilities.md)
+
+### 🎰 老虎机奖励与音乐兑换
+
+完成目标、领取子目标或领取缓动宝箱时弹出三轴老虎机（金 / 钻 / 点 / ♪）：
+
+- **三同大奖**：金 / 钻按基础奖励倍率加成；点按幂律发放 1～20 点（经本地 `POST http://127.0.0.1:8000/api/grant`）；♪ 给 3 张随机歌曲试听券
+- **两同微奖**：金 base×0.2、钻 base×0.05、1 点、1 张试听券
+- **近失演出**：前两轴同号时第三轴慢停并擦线回弹；高频的点给强悬念反馈，稀有的 ♪ 轻处理
+- 收下 / Esc / 关窗都会恰好结算一次，奖励不丢
+- **音乐兑换**：`assets/sounds/aim/` 下的歌按文件名里的字母消耗普通字母；有对应试听券时优先免费播放
 
 ### 🎮 小游戏
 
@@ -233,7 +243,8 @@ build.bat
 | `assets/sounds/grid_full.*` | 离散开奖格子满格（先播） |
 | `assets/sounds/ease/` 下若干音乐 | 连续进度条满格必播；离散格子满格后 8% 叠播一条 |
 | `assets/sounds/chest_get.*` | 点箱子领取进背包 |
-| `assets/sounds/aim/` 下若干音乐 | 完成子目标或根目标，随机抽一条 |
+| `assets/sounds/aim/` 下若干音乐 | 完成根目标，随机抽一条；同时是音乐兑换曲库（字母兑换 / 试听券免费播放） |
+| `assets/sounds/slot_spin_a/b/c.*`、`reel_stop.*`、`reel_tick.*`、`slot_win.*`、`near_miss*.*`、`suspense.*` | 老虎机三轴滚动 / 停轴 / 中奖 / 近失 / 悬念；可用 `python tools/gen_slot_sounds.py` 生成 |
 
 正式版 exe 把同样路径放到解压目录的 `_internal/assets/sounds/`。支持 wav / ogg / mp3 等；部分格式需本机 ffmpeg。
 
@@ -270,9 +281,9 @@ AimLoot/
 └── src/
     ├── main.py · widget.py · models.py · storage.py
     ├── task_manager.py · task_dialog.py · inventory_dialog.py
-    ├── reward_system.py · chest_opening.py · ui_roll_bar.py
-    ├── runtime_intervals.py · ui_week_runtime.py
+    ├── reward_system.py · chest_opening.py · runtime_intervals.py
     ├── input_monitor.py · game_launcher.py · game_protocol.py
+    ├── ui/                   # 目标树、开奖条、老虎机、周视图、开箱等 Qt 组件
     └── …
 ```
 

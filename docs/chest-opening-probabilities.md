@@ -31,7 +31,7 @@ cost = ceil(remaining_seconds / SPEEDUP_SECONDS_PER_GOLD)    # 每 300 秒(5 分
 
 - 普通满时(30 分)约 **6 金**;传奇满时(8 小时)约 **96 金**
 - 同稀有度可一次秒开多只(先校验总费用再逐只开)
-- 已就绪箱可批量开箱并跳过逐箱动画,结果走短汇总面板(`ui_chest_summary.py`)
+- 已就绪箱可批量开箱并跳过逐箱动画,结果走短汇总面板(`src/ui/chest_summary.py`)
 
 ---
 

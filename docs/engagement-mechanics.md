@@ -14,9 +14,9 @@
 
 | 机制 | 上瘾点 | 实现要点 | 主要模块 | 难度 |
 |------|--------|----------|----------|------|
-| **将满张力** | 簇差 1 个满（near miss）最想继续敲 | `cluster_size == span - 1` 时画布边框呼吸、落点略放大、轻 tick 音；不改概率 | `ui_roll_bar.py`, `sfx.py` | 低 |
-| **Combo 连击** | 短间隔连续操作停不下来 | 距上次 op < 1.5s 则 combo+1，否则清零；画布角标 `x12`，高 combo 落点更亮 | `op_tracker.py`, `main.py`, `ui_roll_bar.py` | 低～中 |
-| **开奖揭晓动画** | 老虎机式等待最上头 | 结果已算好，延迟 0.5～1s 闪动后再出 Toast | `widget.py`, `ui_roll_bar.py` | 中 |
+| **将满张力** | 簇差 1 个满（near miss）最想继续敲 | `cluster_size == span - 1` 时画布边框呼吸、落点略放大、轻 tick 音；不改概率 | `src/ui/roll_bar.py`, `sfx.py` | 低 |
+| **Combo 连击** | 短间隔连续操作停不下来 | 距上次 op < 1.5s 则 combo+1，否则清零；画布角标 `x12`，高 combo 落点更亮 | `op_tracker.py`, `main.py`, `src/ui/roll_bar.py` | 低～中 |
+| **开奖揭晓动画** | 老虎机式等待最上头 | 结果已算好，延迟 0.5～1s 闪动后再出 Toast | `widget.py`, `src/ui/roll_bar.py` | 中 |
 | **每日首胜** | 每天第一次想先「拿首胜」 | 记 `last_daily_bonus_date`，当天首次开奖 gold_chance 临时 +10% 或保底少量金 | `reward_system.py`, `models.py` | 低 |
 
 ---
@@ -25,11 +25,11 @@
 
 | 机制 | 上瘾点 | 实现要点 | 主要模块 | 难度 |
 |------|--------|----------|----------|------|
-| **软 Streak** | 连续天数不想断 | 每天有 ops 或完成子目标则 +1，全局区显示；断签归零或减半（减半更温和） | `models.py`, `widget.py`, `ui_text.py` | 低 |
+| **软 Streak** | 连续天数不想断 | 每天有 ops 或完成子目标则 +1，全局区显示；断签归零或减半（减半更温和） | `models.py`, `widget.py`, `src/text.py` | 低 |
 | **里程碑庆祝** | 整百/整千想再点几下 | `total_operations` 命中 100/500/1000 时 Toast + 音效 | `main.py`, `widget.py` | 低 |
-| **稀有落点** | 像抽闪卡 | `add_roll_point` 小概率 `rare=True`，大一圈 + 金边；可选略增连通半径 | `models.py`, `reward_system.py`, `ui_roll_bar.py` | 低 |
+| **稀有落点** | 像抽闪卡 | `add_roll_point` 小概率 `rare=True`，大一圈 + 金边；可选略增连通半径 | `models.py`, `reward_system.py`, `src/ui/roll_bar.py` | 低 |
 | **数字跳动** | 看金币涨很爽 | Toast 或 global summary 金币从旧值滚动到新值 | `widget.py` | 中 |
-| **簇内连线加强** | 「连起来了」更直观 | 将满时连线变亮、略粗；已部分实现，可加强动画 | `ui_roll_bar.py` | 低 |
+| **簇内连线加强** | 「连起来了」更直观 | 将满时连线变亮、略粗；已部分实现，可加强动画 | `src/ui/roll_bar.py` | 低 |
 | **since_roll 脉动** | 本周期掉落累积有盼头 | 上次开奖后 pending 金/钻变化时 chip 闪一下 | `widget.py` | 低 |
 
 ---
@@ -122,14 +122,14 @@
 
 | 已有能力 | 位置 |
 |----------|------|
-| 开奖周期 6～14 操作 | `reward_system.py`, `ui_roll_bar.py` |
-| 缓动宝箱条（约 5 分钟、终点一箱、点领取入包） | `ui_roll_bar.py`, `EaseChestsState` |
+| 开奖周期 6～14 操作 | `reward_system.py`, `src/ui/roll_bar.py` |
+| 缓动宝箱条（约 5 分钟、终点一箱、点领取入包） | `src/ui/roll_bar.py`, `EaseChestsState` |
 | 随机间隔 6～14 | `INTERVAL_MIN/MAX` |
 | 金/钻独立概率 | `maybe_roll` |
 | 开奖 / 操作 / 满格 / 完成音效 | `sfx.py`, `sound_on_roll_hit`, `sound_op_chance` |
 | 操作速率 | `op_tracker.py` |
-| 子任务进度 | `Task.subtask_progress`, `ui_text.py` |
-| 本周期掉落展示 | `since_roll`, `ui_text.py` |
+| 子任务进度 | `Task.subtask_progress`, `src/text.py` |
+| 本周期掉落展示 | `since_roll`, `src/text.py` |
 | 持久化 | `storage.py` → `%APPDATA%\AimLoot\data.json` |
 
 ---

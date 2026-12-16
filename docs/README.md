@@ -20,7 +20,7 @@
 
 | 文档 | 说明 |
 |------|------|
-| 🎰 [probability-design.md](probability-design.md) | 开奖 / 开箱 / 缓动条概率总览（含 SVG 图） |
+| 🎰 [probability-design.md](probability-design.md) | 开奖 / 开箱 / 缓动条 / 老虎机概率总览（含 SVG 图） |
 | 📦 [chest-opening-probabilities.md](chest-opening-probabilities.md) | 开箱解锁、加速/秒开、字母、伴生货币公式与调参 |
 | 🧮 [gen_probability_charts.py](gen_probability_charts.py) | 改参数后重跑 `img/` 下分布图 |
 | 🖼️ [img/](img/) | 概率分布 SVG |

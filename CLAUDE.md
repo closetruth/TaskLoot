@@ -35,7 +35,7 @@ REM Run unit tests (stdlib unittest, offscreen UI regression included)
 ```
 
 - **Python 3.12 or 3.13** recommended. Python 3.14 **must** use `pygame-ce`, not the official `pygame` wheel (requirements.txt already pins `pygame-ce`).
-- Test suite lives in `tests/` (stdlib `unittest`, no deps). `tests/test_widget_smoke.py` runs offscreen (`QT_QPA_PLATFORM=offscreen`) and guards the "clicking the goal tree resizes the window" regression. Always run the suite after touching `src/models.py`, `src/task_manager.py`, `src/reward_system.py`, `src/storage.py`, `src/runtime_intervals.py`, or widget geometry.
+- Test suite lives in `tests/` (stdlib `unittest`, no deps). `tests/test_widget_smoke.py` runs offscreen (`QT_QPA_PLATFORM=offscreen`) and guards the "clicking the goal tree resizes the window" regression. Always run the suite after touching `src/models.py`, `src/task_manager.py`, `src/reward_system.py`, `src/storage.py`, `src/runtime_intervals.py`, `src/ui/slot_machine.py`, or widget geometry.
 
 ## Architecture
 
@@ -60,7 +60,7 @@ QTimer @ 50ms (main thread)
 
 ### Data model (`src/models.py`)
 
-- `AppState` is the single root state object — inventory (gold/diamond/chests/letters), task list, roll history, `roll_runtime`, `ease_chests`, settings dict.
+- `AppState` is the single root state object — inventory (gold/diamond/chests/letters/`song_tokens`), task list, roll history, `roll_runtime`, `ease_chests`, settings dict. `Inventory.song_tokens` maps song name to audition ticket count (won from the slot machine; consumed before letter cost when playing BGM).
 - `Task` has `status: ACTIVE | PAUSED | COMPLETED`. Only **one** ACTIVE task is allowed at a time.
 - `Task.current_subtask_id` points at the focused **leaf** subtask (when the task has a subtask tree). `Task.active_focus_path_ids()` returns the root-to-leaf path for UI highlighting.
 - `Subtask` forms a tree: **leaf** nodes accumulate ops/time/rewards; **container** nodes (`children` non-empty) rollup from descendants via `rollup_operations()`, `rollup_earned()`, etc. Leaves have `target_seconds`, `pending_rewards`, `done`, `rewards_claimed`.
@@ -77,7 +77,7 @@ On each keyboard/mouse op (when an ACTIVE task exists):
 2. `TaskManager.record_operation(reward)`:
    - **No subtasks**: increment `task.operations`; apply roll reward to `task.pending_rewards`.
    - **Has subtasks**: only if `task.current_subtask()` is a non-done leaf — increment that leaf's `operations` and apply roll reward to the leaf's `pending_rewards`; otherwise drop subtask rewards.
-3. `tick_active_time()` (1s timer): adds seconds to the focused leaf, or to the flat task when no subtasks. Skips when paused, screen off (`power_monitor`), or idle past `settings.idle_pause_minutes` (default 10). Also feeds `RuntimeIntervalTracker` for the week view.
+3. `tick_active_time()` (1s timer): adds seconds to the focused leaf, or to the flat task when no subtasks. Skips when paused, screen off (`power_monitor`), or idle past `settings.idle_pause_minutes` (default 5). Also feeds `TaskManager.runtime_log` / `RuntimeIntervalLog` (`src/runtime_intervals.py`) for the week view.
 
 Folder-style accounting: parent task `earned_*` / display totals sync from subtask rollup (`sync_earned_from_subtasks`); do not mirror leaf progress into parent fields when subtasks exist. Global top-bar gold/diamond = inventory only (`AppState.visible_gold_diamond()`).
 
@@ -98,25 +98,32 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 | `src/game_protocol.py` | `GameSession` / `GameResult` JSON protocol under `%APPDATA%\AimLoot\game_sessions\` |
 | `src/migrate_accounting.py` | Flat-task → nested subtask migration; `detach_subtask_progress_to_legacy` for decompose |
 
-### UI helpers
+### UI modules
 
-- `src/ui_goal_tree_area.py` — `GoalTreeArea`: goal-tree region on the floating widget.
-- `src/ui_week_runtime.py` — Week grid + legend in task dialog「本周」tab; top-level filter and day/week totals.
+`src/ui/` holds reusable Qt widgets/dialogs/theme helpers; larger dialogs and formatters stay in `src/`.
+
+- `src/ui/goal_area.py` — `GoalTreeArea`: goal-tree region on the floating widget (scroll tree, selection/hover, detail panel, subtask actions).
+- `src/ui/goal_panel.py` — `GoalTreePanel` embedded in `TaskCard` inside the goal-management dialog.
+- `src/ui/goal_shared.py` — shared goal-tree construction/actions used by both the floating widget and task dialog.
+- `src/ui/task_tree.py` — `TreeRow`, action buttons, `TREE_QSS` / `GOAL_TREE_PANEL_QSS`.
 - `src/task_dialog.py` — Goal management dialog (includes week tab).
-- `src/inventory_dialog.py` — Inventory, chests, letters, game entry buttons; gold speedup / instant / batch open.
-- `src/ui_chest_summary.py` — Short result panel after instant / batch open (no per-chest animation).
-- `src/ui_slot_machine.py` — `SlotMachineDialog`: classic 3-reel bonus spin (金/钻/字/♪/×, triple-only; left-reel 字 pays 1 letter = cherry). Prizes = gold/diamond + letters + song tokens (`SlotPrizes`, `prize_decided` exactly once via `_finalize`). Triggers: goal completion (`goal_actions`), subtask claim (`main._on_subtask_claimed`), chest claim (`widget`).
-- `src/ui_task_tree.py` — `TreeRow`, action buttons, GoalBlock QSS.
-- `src/ui_goal_tree_panel.py` — `GoalTreePanel` embedded in `TaskCard`.
-- `src/goal_actions.py` — `try_complete_goal`, `try_delete_goal` with confirmation.
-- `src/ui_confirm.py` — `ask_yes_no`: topmost styled confirm dialog.
-- `src/ui_text.py` — amounts (max 1 decimal), durations, tree/history HTML. **No emoji** — Windows default fonts render them as tofu.
-- `src/ui_roll_bar.py` — `EasedProgressBar` (258–342s cycle, one closed chest at 100%) and `SegmentedRollBar`.
-- `src/ui_odometer.py` / `src/currency_display.py` — top-bar count-up display.
+- `src/ui/week_runtime.py` — Week grid + legend in task dialog「本周」tab; top-level filter and day/week totals.
+- `src/inventory_dialog.py` — Inventory, chests, letters, music exchange (`assets/sounds/aim/` songs cost letters from their filename, or spend one song token), game entry buttons; gold speedup / instant / batch open.
+- `src/ui/open_chest.py` — animated single-chest opening dialog (pure presentation; results are committed before the dialog opens).
+- `src/ui/chest_summary.py` — Short result panel after instant / batch open (no per-chest animation).
+- `src/ui/roll_bar.py` — `EasedProgressBar` (258–342s cycle, one closed chest at 100%), `SegmentedRollBar`, chest drawing helpers.
+- `src/ui/odometer.py` / `src/currency_display.py` — top-bar count-up display.
+- `src/ui/slot_machine.py` — `SlotMachineDialog`: modal 3-reel bonus spin with four symbols 金 / 钻 / 点 / ♪. The 22-cell physical strip (金5 钻7 点7 ♪3) is visual only; three virtual strips (72/72/73 cells) decide real stop odds: triple 金 0.56%, 钻 0.013%, 点 7.45%, ♪ 2.51%. Payouts: 三同金 = base gold × random `[1.5, 4.0]`; 三同钻 = base diamond × `[0.3, 1.0]`; 三同点 = external count 1..20 (Zipf α=2, POST `http://127.0.0.1:8000/api/grant`); 三同♪ = 3 random song tokens; two-pair mini-rewards = gold base×0.2 / diamond base×0.05 / 1 point / 1 token. `SlotPrizes` + `deliver_slot_prizes` apply inventory rewards and the external grant; `prize_decided` fires exactly once via `_finalize` on any close path. Near-miss only when the first two reels match (third reel slows/overshoots); high-frequency 点 gets strong suspense, rare ♪ light feedback. Triggers: goal completion (`goal_actions`), subtask claim (`main._on_subtask_claimed`), chest claim (`widget._on_chest_claimed`).
+- `src/goal_actions.py` — `try_complete_goal`, `try_delete_goal` with confirmation; goal completion launches the slot machine.
+- `src/ui/confirm.py` — `ask_yes_no`: topmost styled confirm dialog.
+- `src/ui/qss.py` / `src/ui/styles.py` — module-level Qt stylesheets/theme constants (`WIDGET_STYLESHEET`, `DARK_BASE_QSS`, palette colors).
+- `src/ui/qt.py` — Qt helpers: center dialog on parent, section titles, HTML label width pinning.
+- `src/ui/window_drag.py` — frameless window dragging via native `startSystemMove` (never `QWidget.move()`).
+- `src/text.py` — amounts (max 1 decimal), durations, tree/history HTML. **No emoji** — Windows default fonts render them as tofu.
 - `src/op_tracker.py` — sliding 60s window of op timestamps (in-memory only).
 - `src/active_time.py` — increments focused leaf or flat task `active_seconds` every 1s tick.
 - `src/power_monitor.py` — `should_count_time()`: false when display is off.
-- `src/sfx.py` — Qt Multimedia. Gold = `roll_gold.*`; diamond = `roll_diamond.*`; grid fill = `grid_full.*` then 8% overlay `ease/`; chest bag = `chest_get.*`; slot machine = `slot_spin.*` (looping, `play_slot_spin`/`stop_slot_spin`) + `reel_stop.*` / `slot_win.*` / `near_miss.*`; `op/` `ease/` `aim/` folders pick at random. Op tick / grid full / ease full only play when `TaskManager.will_count_operation()` is true (claim chest / complete goal are not gated). Defaults: `sound_op_chance=0.2`, `sound_grid_ease_chance=0.08` (legacy 0.4 / 0.25 migrate on load). Slot sounds regenerate via `tools/gen_slot_sounds.py`. `aim/` folder doubles as the song library: song price = letters in its filename (`_song_letter_counts`), playable free with a song token (`Inventory.song_tokens`, won from the slot machine).
+- `src/sfx.py` — Qt Multimedia. Gold = `roll_gold.*`; diamond = `roll_diamond.*`; grid fill = `grid_full.*` then 8% overlay `ease/`; chest bag = `chest_get.*`; slot machine = `slot_spin_a/b/c.*` per-axis loops (`play_slot_spin` / `stop_slot_spin`) + `reel_stop.*` / `reel_tick.*` / `slot_win.*` / `near_miss*.*` / `suspense.*`; `op/` `ease/` `aim/` folders pick at random. Op tick / grid full / ease full only play when `TaskManager.will_count_operation()` is true (claim chest / complete goal are not gated). Defaults: `sound_op_chance=0.2`, `sound_grid_ease_chance=0.08` (legacy 0.4 / 0.25 migrate on load). Slot sounds regenerate via `tools/gen_slot_sounds.py`. `aim/` folder doubles as the song library: song price = letters in its filename (`_song_letter_counts`), playable free with a song token (`Inventory.song_tokens`, won from the slot machine).
 - `src/win_utils.py` — pin to all desktops (pyvda), startup registry. No-ops on non-Windows.
 
 ### Game subprocess protocol
@@ -141,6 +148,6 @@ Key tunables: `roll_interval`, `roll_chance` / `gold_chance`, `gold_min`/`gold_m
 
 - All `src/` files use `from __future__ import annotations` for deferred evaluation.
 - Type hints throughout (`from typing import Optional, List, Dict, ...`).
-- Qt stylesheets are module-level constants (e.g. `WIDGET_STYLESHEET` in `ui_widget_qss.py`).
+- Qt stylesheets are module-level constants (e.g. `WIDGET_STYLESHEET` in `src/ui/qss.py`, shared theme in `src/ui/styles.py`).
 - String formatting uses f-strings; `%APPDATA%` resolved via `os.environ` / `src.paths` / `storage.get_data_dir()`.
 - Games are in `games/` and import `pygame-ce`; they receive session data via CLI arg, not stdin.

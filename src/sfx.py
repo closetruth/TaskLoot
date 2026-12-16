@@ -476,7 +476,7 @@ class SfxPlayer(QObject):
         self._play("near", path)
 
     def play_slot_near_miss_high(self) -> None:
-        """强近失音（♪/钻）：低频冲击 + 上行半音 + 叹息。"""
+        """强近失音（点/钻）：低频冲击 + 上行半音 + 叹息。"""
         if not self.capable():
             return
         path = _find_stem(_SLOT_NEAR_MISS_HIGH_STEM)
@@ -485,7 +485,7 @@ class SfxPlayer(QObject):
         self._play("near", path)
 
     def play_slot_near_miss_low(self) -> None:
-        """弱近失音（字）：简短轻柔单音。"""
+        """弱近失音（♪）：简短轻柔单音。"""
         if not self.capable():
             return
         path = _find_stem(_SLOT_NEAR_MISS_LOW_STEM)

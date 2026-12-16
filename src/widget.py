@@ -1,6 +1,6 @@
 """主悬浮小部件：常驻桌面，显示操作数 / 奖励 / 开奖进度。
 
-目标树区域已拆到 ui_goal_tree_area.GoalTreeArea；本文件负责窗口框架、
+目标树区域已拆到 ui.goal_area.GoalTreeArea；本文件负责窗口框架、
 顶栏拖动、全局区、右键菜单与开奖 UI。
 """
 from __future__ import annotations
