@@ -1,6 +1,6 @@
 """生成概率设计文档用的 SVG 分布图(纯 stdlib,不依赖 matplotlib)。
 
-用法:  python docs/gen_probability_charts.py
+用法:  python tools/gen_probability_charts.py
 输出:  docs/img/*.svg
 
 数字与 src/reward_system.py / src/chest_opening.py 的常量保持一致。
@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-OUT_DIR = Path(__file__).resolve().parent / "img"
+OUT_DIR = Path(__file__).resolve().parents[1] / "docs" / "img"
 W, H, M = 560, 340, 46  # 宽、高、边距
 FONT = "'Microsoft YaHei', 'PingFang SC', sans-serif"
 

@@ -271,13 +271,14 @@ AimLoot/
 ├── run.py / run.bat / install.bat / build.bat / fix_game.bat
 ├── AimLoot.spec · requirements.txt · LICENSE
 ├── assets/sounds/          # roll_gold.* / roll_diamond.* / grid_full.* / chest_get.* ；op/ ease/ aim/ 需自备
-├── docs/                   # 概率、开箱、设计规格、demo
+├── docs/                   # 概率、开箱、设计规格；media/ 为本地演示视频
 ├── games/
 │   ├── pet_arena.py        # 小动物竞技场
 │   ├── pixel_tactics.py    # 像素格子战场
 │   └── word_arena.py       # 词汇自走棋
 ├── tests/                  # unittest
-├── tools/                  # 离线音效合成（gen_slot_sounds.py，需 ffmpeg）
+├── tools/                  # 离线脚本：音效合成 / 概率图生成 / 未使用 import 扫描
+├── webpage-lock/           # 抖音网页锁浏览器插件 + 本地桥接（独立子项目）
 └── src/
     ├── main.py · widget.py · models.py · storage.py
     ├── task_manager.py · task_dialog.py · inventory_dialog.py

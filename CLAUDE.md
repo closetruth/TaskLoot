@@ -43,6 +43,8 @@ REM Run unit tests (stdlib unittest, offscreen UI regression included)
 
 `run.py` is the single entry point. Without `--game`, it calls `src.main.main()` — the PySide6 Qt desktop app. With `--game`, it dispatches to `games/pet_arena.py`, `games/pixel_tactics.py`, or `games/word_arena.py` as a **subprocess** launched by the main app.
 
+`webpage-lock/` is a standalone Chrome/Edge extension plus a local Python bridge (default port 8765) kept in this repo; it is not part of the AimLoot build.
+
 ### Threading model
 
 ```

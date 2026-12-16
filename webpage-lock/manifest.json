@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "网页锁",
+  "version": "0.1.0",
+  "description": "完成一个目标解锁一次滑动，额度用尽锁定抖音网页",
+  "permissions": ["storage"],
+  "host_permissions": ["*://www.douyin.com/*", "http://127.0.0.1/*", "http://localhost/*"],
+  "content_scripts": [
+    {
+      "matches": ["*://www.douyin.com/*"],
+      "js": ["common.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "网页锁",
+    "default_popup": "popup.html"
+  }
+}

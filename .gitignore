@@ -47,3 +47,7 @@ assets/sounds/aim/*.mp3
 # AI / 工具过程产物
 .cursor/
 .superpowers/
+
+# webpage-lock 本地运行 / 测试产物
+webpage-lock/grant_pending.json*
+webpage-lock/.tmp-tests/

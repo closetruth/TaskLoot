@@ -32,3 +32,21 @@ python tools/gen_slot_sounds.py
 | `tick_tock_source.mp3` | 三轴滚动声的参照录音，**删掉就无法生成 `slot_spin_*.wav`** |
 
 滚动声取自真实 tick-tock 录音的切片与重采样，而不是纯合成：合成的机械循环缺"活物感"，反复调参也换不来真实录音里的细微不规则。脚本会就地实测每个切片点的事件周期、在包络最低处起切、取整数个 tick-tock 对做交叉淡入，保证循环接缝安静且不错位。
+
+## gen_probability_charts.py
+
+生成概率设计文档用的 SVG 分布图，只依赖标准库，输出到 `docs/img/`。
+
+```bat
+python tools/gen_probability_charts.py
+```
+
+改完 `src/reward_system.py` / `src/chest_opening.py` 里的概率常量后重跑，再提交 `docs/img/` 下更新。
+
+## scan_unused.py
+
+静态扫描 `src/` 中未使用的 import（AST 分析，只读，不修改文件）。
+
+```bat
+python tools/scan_unused.py
+```

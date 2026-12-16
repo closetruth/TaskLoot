@@ -167,4 +167,4 @@ E[X] = mean               (期望恰为设定均值)
 | `GOLD_MEAN` / `DIAMOND_MEAN` | 各稀有度货币均值 | 调大=货币更肥 |
 | `CURRENCY_SIGMA` | 对数正态形状 σ | 调大=尾部更肥(更常爆大值) |
 
-改完参数后运行 `python docs/gen_probability_charts.py` 重新生成分布图。
+改完参数后运行 `python tools/gen_probability_charts.py` 重新生成分布图。

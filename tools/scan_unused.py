@@ -39,4 +39,4 @@ def scan(root: pathlib.Path) -> None:
 
 
 if __name__ == "__main__":
-    scan(pathlib.Path("src"))
+    scan(pathlib.Path(__file__).resolve().parents[1] / "src")

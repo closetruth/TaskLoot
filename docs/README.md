@@ -10,7 +10,7 @@
 |------|------|
 | 🌲 [../README.md](../README.md) | 功能、安装、使用、隐私 |
 | 📝 [../RELEASE_NOTES.md](../RELEASE_NOTES.md) | 各版本变更（当前 v1.0.8） |
-| 🎬 [Adventure_min_show.mp4](Adventure_min_show.mp4) | 本地演示视频 |
+| 🎬 [media/Adventure_min_show.mp4](media/Adventure_min_show.mp4) | 本地演示视频 |
 | 🖥️ [index.html](index.html) | 演示视频下载页（本地打开即可） |
 | 🔊 [../README.md#音效可选](../README.md#音效可选) | 音效需自行放入 `assets/sounds/` |
 
@@ -22,7 +22,7 @@
 |------|------|
 | 🎰 [probability-design.md](probability-design.md) | 开奖 / 开箱 / 缓动条 / 老虎机概率总览（含 SVG 图） |
 | 📦 [chest-opening-probabilities.md](chest-opening-probabilities.md) | 开箱解锁、加速/秒开、字母、伴生货币公式与调参 |
-| 🧮 [gen_probability_charts.py](gen_probability_charts.py) | 改参数后重跑 `img/` 下分布图 |
+| 🧮 [../tools/gen_probability_charts.py](../tools/gen_probability_charts.py) | 改参数后重跑 `docs/img/` 下分布图 |
 | 🖼️ [img/](img/) | 概率分布 SVG |
 
 ### 📈 分布图一览
