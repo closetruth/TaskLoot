@@ -49,5 +49,4 @@ assets/sounds/aim/*.mp3
 .superpowers/
 
 # webpage-lock 本地运行 / 测试产物
-webpage-lock/grant_pending.json*
 webpage-lock/.tmp-tests/

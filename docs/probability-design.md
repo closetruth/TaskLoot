@@ -166,7 +166,7 @@ rng = random.Random(f"chest:{span}:{cycle_id}")    # 单箱 randrange 抽取
 |------|------|
 | 三同金 | 基础金币 × U[1.5, 4.0] |
 | 三同钻 | 基础钻石 × U[0.3, 1.0] |
-| 三同点 | 1～20 点(离散幂律 Zipf α=2,均值约 2.25;POST `http://127.0.0.1:8000/api/grant`) |
+| 三同点 | 1～20 点(离散幂律 Zipf α=2,均值约 2.25;POST `http://127.0.0.1:8765/grant` 加到 webpage-lock 滑动额度) |
 | 三同♪ | 3 张随机歌曲试听券 |
 | 两同金 | 基础金币 × 0.2 |
 | 两同钻 | 基础钻石 × 0.05 |
@@ -175,7 +175,7 @@ rng = random.Random(f"chest:{span}:{cycle_id}")    # 单箱 randrange 抽取
 
 - 基础奖励对应币种为 0 时按 1.0 兜底(宝箱场景也有实奖)。
 - 每转期望:点数约 0.51、试听券约 0.26。
-- 试听券按每张随机歌曲发放;`SlotPrizes.apply` 入背包,`deliver_slot_prizes` 再把点数 POST 到外部接口。
+- 试听券按每张随机歌曲发放;`SlotPrizes.apply` 入背包,`deliver_slot_prizes` 再把点数 POST 到 AimLoot 内置的 webpage-lock 桥接(`/grant`,127.0.0.1:8765)。
 
 ---
 

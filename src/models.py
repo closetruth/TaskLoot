@@ -826,6 +826,8 @@ class AppState:
             ),
         )
         s.settings.update(data.get("settings", {}))
+        # 已移除的旧设置项：抖音每日条数上限（现只按老虎机点数计可刷次数）
+        s.settings.pop("web_lock_daily_limit", None)
         # 刚落地的旧默认尚未被用户调过；统一迁到现行默认
         if s.settings.get("sound_grid_ease_chance") == 0.25:
             s.settings["sound_grid_ease_chance"] = 0.08

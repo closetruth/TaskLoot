@@ -43,7 +43,7 @@ REM Run unit tests (stdlib unittest, offscreen UI regression included)
 
 `run.py` is the single entry point. Without `--game`, it calls `src.main.main()` — the PySide6 Qt desktop app. With `--game`, it dispatches to `games/pet_arena.py`, `games/pixel_tactics.py`, or `games/word_arena.py` as a **subprocess** launched by the main app.
 
-`webpage-lock/` is a standalone Chrome/Edge extension plus a local Python bridge (default port 8765) kept in this repo; it is not part of the AimLoot build.
+`webpage-lock/` is a Chrome/Edge extension kept in this repo; AimLoot embeds the bridge (`src/webpage_lock_bridge.py`) and auto-starts it on `127.0.0.1:8765` while running. `webpage-lock/grant_bridge.py` is an optional standalone wrapper. The extension itself is not part of the AimLoot build.
 
 ### Threading model
 
@@ -98,6 +98,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 | `src/storage.py` | `load_state()` / `save_state()`: atomic JSON to `%APPDATA%\AimLoot\data.json`; copy-migrate from `%APPDATA%\Adventure`; backups / anchor / snapshots |
 | `src/game_launcher.py` | `launch_pet_arena()` / `launch_pixel_tactics()` / `launch_word_arena()` |
 | `src/game_protocol.py` | `GameSession` / `GameResult` JSON protocol under `%APPDATA%\AimLoot\game_sessions\` |
+| `src/webpage_lock_bridge.py` | Embedded webpage-lock HTTP bridge on `127.0.0.1:8765` (`/poll`, `/state`, `/grant`); pending credits stored at `%APPDATA%\AimLoot\webpage_lock_pending.json`; auto-started/stopped by `Application`; degrades silently if port is already in use |
 | `src/migrate_accounting.py` | Flat-task → nested subtask migration; `detach_subtask_progress_to_legacy` for decompose |
 
 ### UI modules
@@ -115,7 +116,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 - `src/ui/chest_summary.py` — Short result panel after instant / batch open (no per-chest animation).
 - `src/ui/roll_bar.py` — `EasedProgressBar` (258–342s cycle, one closed chest at 100%), `SegmentedRollBar`, chest drawing helpers.
 - `src/ui/odometer.py` / `src/currency_display.py` — top-bar count-up display.
-- `src/ui/slot_machine.py` — `SlotMachineDialog`: modal 3-reel bonus spin with four symbols 金 / 钻 / 点 / ♪. The 22-cell physical strip (金5 钻7 点7 ♪3) is visual only; three virtual strips (72/72/73 cells) decide real stop odds: triple 金 0.56%, 钻 0.013%, 点 7.45%, ♪ 2.51%. Payouts: 三同金 = base gold × random `[1.5, 4.0]`; 三同钻 = base diamond × `[0.3, 1.0]`; 三同点 = external count 1..20 (Zipf α=2, POST `http://127.0.0.1:8000/api/grant`); 三同♪ = 3 random song tokens; two-pair mini-rewards = gold base×0.2 / diamond base×0.05 / 1 point / 1 token. `SlotPrizes` + `deliver_slot_prizes` apply inventory rewards and the external grant; `prize_decided` fires exactly once via `_finalize` on any close path. Near-miss only when the first two reels match (third reel slows/overshoots); high-frequency 点 gets strong suspense, rare ♪ light feedback. Triggers: goal completion (`goal_actions`), subtask claim (`main._on_subtask_claimed`), chest claim (`widget._on_chest_claimed`).
+- `src/ui/slot_machine.py` — `SlotMachineDialog`: modal 3-reel bonus spin with four symbols 金 / 钻 / 点 / ♪. The 22-cell physical strip (金5 钻7 点7 ♪3) is visual only; three virtual strips (72/72/73 cells) decide real stop odds: triple 金 0.56%, 钻 0.013%, 点 7.45%, ♪ 2.51%. Payouts: 三同金 = base gold × random `[1.5, 4.0]`; 三同钻 = base diamond × `[0.3, 1.0]`; 三同点 = external swipe credits 1..20 (Zipf α=2, POST `http://127.0.0.1:8765/grant` to webpage-lock bridge); 三同♪ = 3 random song tokens; two-pair mini-rewards = gold base×0.2 / diamond base×0.05 / 1 point / 1 token. `SlotPrizes` + `deliver_slot_prizes` apply inventory rewards and the external grant; `prize_decided` fires exactly once via `_finalize` on any close path. Near-miss only when the first two reels match (third reel slows/overshoots); high-frequency 点 gets strong suspense, rare ♪ light feedback. Triggers: goal completion (`goal_actions`), subtask claim (`main._on_subtask_claimed`), chest claim (`widget._on_chest_claimed`).
 - `src/goal_actions.py` — `try_complete_goal`, `try_delete_goal` with confirmation; goal completion launches the slot machine.
 - `src/ui/confirm.py` — `ask_yes_no`: topmost styled confirm dialog.
 - `src/ui/qss.py` / `src/ui/styles.py` — module-level Qt stylesheets/theme constants (`WIDGET_STYLESHEET`, `DARK_BASE_QSS`, palette colors).

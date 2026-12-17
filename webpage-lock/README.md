@@ -9,7 +9,7 @@
 - **滑动额度控制**：第一条视频不扣次数，之后每次切换到新视频扣 1 次。
 - **额度归零锁定**：额度用完时显示纯黑全屏遮罩，视频不可见，并阻止滚轮、触摸和键盘翻页。
 - **暂停与恢复**：锁定期间暂停并静音视频，解锁后恢复锁屏前的播放与静音状态。
-- **弹窗管理**：查看今日剩余次数和已解锁次数，手动增加额度或清零重来。
+- **弹窗查看**：只显示今日剩余次数和已解锁次数，不提供操作按钮。
 - **本地自动发放**：通过本地桥接服务，让任意 Python 自律脚本在完成目标后自动增加额度。
 - **每日重置**：跨天后额度自动清零，当天未使用的次数不累计。
 - **状态持久化**：额度和今日解锁次数保存在浏览器本地存储中。
@@ -39,21 +39,23 @@
 
 点击浏览器工具栏中的「网页锁」图标：
 
-- **完成目标，+1 次滑动**：手动增加 1 次滑动额度。
-- **清零重来**：将当前额度立即清零，网页随之锁定。
+- **剩余滑动**：当前可用的滑动次数。
+- **今日已解锁**：当天累计获得并消费后剩余的解锁计数，跨天重置。
+
+弹窗不提供手动加额度或清零按钮；额度由本地桥接服务自动发放，打开弹窗时会随状态变化实时刷新。
 
 ### 自动发放额度
 
-先启动本地桥接服务：
+正常配合 AimLoot 使用时不需要单独启动桥接：AimLoot 启动时会自动运行内置桥接，在 `127.0.0.1:8765` 提供 `/poll`、`/state`、`/grant`，退出时一并关闭。只有不启动 AimLoot、单独调试其它自律脚本时，才需要手动运行（仓库根目录）：
 
 ```bash
-python grant_bridge.py
+python webpage-lock/grant_bridge.py
 ```
 
 服务需要保持运行。在自律代码中完成一个目标后，可以通过以下任一方式增加额度：
 
 ```bash
-python grant_bridge.py --grant
+python webpage-lock/grant_bridge.py --grant
 ```
 
 ```python
@@ -61,6 +63,23 @@ import urllib.request
 
 urllib.request.urlopen(
     urllib.request.Request("http://127.0.0.1:8765/grant", method="POST")
+)
+```
+
+也可以带 JSON 请求体一次增加多次额度（`count` 为 1～20 的整数，空请求体等价于 `count=1`）：
+
+```python
+import json
+import urllib.request
+
+body = json.dumps({"count": 7}).encode("utf-8")
+urllib.request.urlopen(
+    urllib.request.Request(
+        "http://127.0.0.1:8765/grant",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
 )
 ```
 
@@ -72,6 +91,9 @@ grant_swipe()
 
 插件每 3 秒轮询一次本地服务并领取待发放额度。服务未启动时采用指数退避，最长 60 秒重试一次。
 
+AimLoot 老虎机抽到点数时会调用这个接口：1 点对应 1 次滑动额度（三同点 1～20 点、两同点 1 点）。
+待发放额度保存在 `%APPDATA%\AimLoot\webpage_lock_pending.json`，AimLoot 退出后未领取的额度仍会保留到下次。
+
 ## 工作流程
 
 1. 插件读取浏览器本地保存的今日额度。
@@ -82,7 +104,7 @@ grant_swipe()
    - 隐藏页面中的所有视频。
    - 阻止 `wheel`、`touchmove` 和 `keydown` 事件。
    - 暂停并静音视频，退出全屏和画中画。
-5. 通过弹窗或本地桥接服务获得新额度后：
+5. 通过本地桥接服务获得新额度后：
    - 移除锁屏遮罩。
    - 恢复视频显示。
    - 恢复锁屏前的播放状态。
@@ -93,7 +115,7 @@ grant_swipe()
 | --- | --- | --- |
 | `GET` | `/poll` | 领取并清零全部待发放额度 |
 | `GET` | `/state` | 查看当前待发放额度 |
-| `POST` | `/grant` | 增加 1 次待发放额度 |
+| `POST` | `/grant` | 增加待发放额度；可选 JSON `{"count": N}`（1～20，默认 1） |
 
 桥接服务只监听 `127.0.0.1:8765`，不会对局域网开放。
 
@@ -126,8 +148,8 @@ grant_swipe()
 ├── common.js              # 本地状态读写与跨天重置
 ├── content.js             # 抖音页面滑动检测、锁定和桥接轮询
 ├── popup.html             # 弹窗界面
-├── popup.js               # 弹窗交互逻辑
-├── grant_bridge.py        # 本地额度桥接服务
+├── popup.js               # 弹窗显示与状态刷新
+├── grant_bridge.py        # 独立运行入口（AimLoot 已内置桥接）
 ├── tests/
 │   ├── common.test.js     # 状态与并发测试
 │   ├── browser.test.js    # 浏览器功能测试入口

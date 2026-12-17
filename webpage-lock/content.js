@@ -317,7 +317,7 @@
       setTimeout(() => renderLock(0), 800);
     });
 
-  // popup 里"完成目标 +1"后，这里实时解锁
+  // 桥接发放 / 状态变化后，这里实时解锁
   try {
     onStorageChanged((changes, area) => {
       if (area !== "local" || !changes[STORE_KEY]) return;

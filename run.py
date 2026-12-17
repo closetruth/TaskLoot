@@ -5,6 +5,9 @@
   python run.py --game grid <session_in.json>
   python run.py --game word <session_in.json>
 
+网页自控浏览器子进程（WebView2）：
+  python run.py --weblock douyin
+
 兼容旧参数：
   python run.py --game <session_in.json>  # 默认 pet
 """
@@ -43,6 +46,10 @@ def _run_game_cli() -> int:
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--game":
         raise SystemExit(_run_game_cli())
+    if len(sys.argv) >= 2 and sys.argv[1] == "--weblock":
+        from src.web_lock_app import main as _weblock_main
+
+        raise SystemExit(_weblock_main(sys.argv[2:]))
     from src.main import main
 
     raise SystemExit(main())

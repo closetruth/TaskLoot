@@ -59,6 +59,9 @@ from .storage import (
 from .task_dialog import TaskDialog
 from .task_manager import TaskManager
 from .text import format_reward_gain
+from .webpage_lock_bridge import WebpageLockBridge
+from .web_lock.rules.douyin import DOUYIN_RULE
+from .ui.focus_browser import FocusBrowserWindow, browser_available
 from .widget import FloatingWidget
 
 logger = logging.getLogger(__name__)
@@ -158,6 +161,7 @@ class Application(QObject):
         # 引用子窗口避免被 GC
         self._task_dialog = None
         self._inv_dialog = None
+        self._focus_browser = None
         self._save_reject_notified = False
 
         # 合并高频按键触发的 UI 刷新，避免每键整窗重绘
@@ -173,6 +177,9 @@ class Application(QObject):
             signal.signal(signal.SIGINT, lambda *_: self.quit())
         except Exception:
             pass
+
+        self.webpage_lock_bridge = WebpageLockBridge()
+        self.webpage_lock_bridge.start()
 
         self._place_widget_initial()
         self.widget.show()
@@ -203,6 +210,10 @@ class Application(QObject):
         act_inv = QAction("奖励背包", menu)
         act_inv.triggered.connect(self.show_inventory)
         menu.addAction(act_inv)
+
+        act_focus = QAction("网页自控（抖音）", menu)
+        act_focus.triggered.connect(self.show_focus_browser)
+        menu.addAction(act_focus)
 
         menu.addSeparator()
         act_quit = QAction("退出", menu)
@@ -411,6 +422,26 @@ class Application(QObject):
         self._inv_dialog.show()
         self._inv_dialog.raise_()
         self._inv_dialog.activateWindow()
+
+    def show_focus_browser(self) -> None:
+        """打开内置网页自控浏览器（默认抖音规则，WebView2/Edge 内核）。"""
+        if not browser_available():
+            QMessageBox.information(
+                self.widget,
+                APP_NAME,
+                "内置网页自控需要 pywebview + WebView2 运行时。\n\n"
+                "安装：  pip install pywebview\n"
+                "（Win10/11 一般自带 WebView2）\n\n"
+                "当前仍可使用 webpage-lock 浏览器扩展 + 本地桥接模式。",
+            )
+            return
+        try:
+            if self._focus_browser is None:
+                self._focus_browser = FocusBrowserWindow(DOUYIN_RULE, parent=self.widget)
+            self._focus_browser.show_and_focus()
+        except Exception as exc:
+            logger.exception("打开网页自控浏览器失败")
+            QMessageBox.warning(self.widget, APP_NAME, f"打开网页自控浏览器失败：\n{exc}")
 
     def _on_request_start_unlock(self, rarity: int) -> None:
         """点「解锁」：为该稀有度第一把未解锁的箱子启动倒计时。"""
@@ -640,6 +671,16 @@ class Application(QObject):
             self.sfx.shutdown()
         except Exception:
             pass
+        try:
+            focus = getattr(self, "_focus_browser", None)
+            if focus is not None:
+                focus.shutdown()
+        except Exception:
+            logger.warning("退出时关闭网页自控浏览器失败", exc_info=True)
+        try:
+            self.webpage_lock_bridge.stop()
+        except Exception:
+            logger.warning("退出时关闭网页锁桥接失败", exc_info=True)
         try:
             self.manager.close_runtime_log()
         except Exception:

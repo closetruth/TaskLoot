@@ -1,4 +1,4 @@
-// 弹窗逻辑：显示剩余次数，"完成目标 +1"，清零重来
+// 弹窗逻辑：只显示剩余次数与今日已解锁，额度由桥接自动增加
 "use strict";
 
 async function render() {
@@ -7,17 +7,12 @@ async function render() {
   document.getElementById("granted").textContent = st.grantedToday;
 }
 
-document.getElementById("grantBtn").addEventListener("click", async () => {
-  await updateState((st) => ({
-    credits: st.credits + 1,
-    grantedToday: st.grantedToday + 1,
-  }));
-  await render();
-});
-
-document.getElementById("resetBtn").addEventListener("click", async () => {
-  await updateState(() => ({ credits: 0 }));
-  await render();
-});
+try {
+  onStorageChanged((changes, area) => {
+    if (area === "local" && changes[STORE_KEY]) render();
+  });
+} catch (e) {
+  // 个别环境 onChanged 不可用，保留打开时渲染
+}
 
 render();

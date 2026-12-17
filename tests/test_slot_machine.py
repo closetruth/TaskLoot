@@ -268,7 +268,7 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(inv.song_token_count("The Dawn"), 2)
 
     def test_deliver_slot_prizes_posts_grant(self):
-        """本地入账与外部发放分离：发放接口被调用且只发一次。"""
+        """本地入账与外部发放分离：默认走同进程账本发放，且只发一次。"""
         from unittest import mock
 
         from src.models import Inventory
@@ -276,10 +276,40 @@ class PureFunctionTests(unittest.TestCase):
 
         inv = Inventory()
         prizes = SlotPrizes(reward=Reward(gold=1.0), grant_count=9)
-        with mock.patch("src.ui.slot_machine._post_grant") as post:
+        with (
+            mock.patch("src.webpage_lock_bridge.grant_swipe", return_value=9) as grant,
+            mock.patch("src.ui.slot_machine._post_grant") as post,
+        ):
             deliver_slot_prizes(prizes, inv)
-            post.assert_called_once_with(9)
+            grant.assert_called_once_with(9)
+            post.assert_not_called()
         self.assertAlmostEqual(inv.gold, 1.0)
+
+    def test_post_grant_targets_webpage_lock_bridge(self):
+        """点数发放 POST 到 webpage-lock 桥接，并携带 count。"""
+        import json
+        from unittest import mock
+
+        from src.ui.slot_machine import _post_grant
+
+        class _Response:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        with mock.patch(
+            "src.ui.slot_machine.urllib.request.urlopen", return_value=_Response()
+        ) as urlopen:
+            self.assertTrue(_post_grant(7))
+        req = urlopen.call_args.args[0]
+        self.assertEqual(req.full_url, "http://127.0.0.1:8765/grant")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(json.loads(req.data.decode("utf-8")), {"count": 7})
+        self.assertEqual(req.get_header("Content-type"), "application/json")
 
     def test_spin_result_membership(self):
         all_syms = set(_PHYSICAL_STRIP)

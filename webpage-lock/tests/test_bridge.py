@@ -16,11 +16,9 @@ import grant_bridge  # noqa: E402
 class BridgeTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self._orig = grant_bridge.PENDING_FILE
-        grant_bridge.PENDING_FILE = os.path.join(self.tmp.name, "pending.json")
-        self.srv = grant_bridge.http.server.ThreadingHTTPServer(
-            ("127.0.0.1", 0), grant_bridge.Handler
-        )
+        self._orig = grant_bridge.bridge.PENDING_FILE
+        grant_bridge.bridge.PENDING_FILE = os.path.join(self.tmp.name, "pending.json")
+        self.srv = grant_bridge.create_server(port=0)
         self.port = self.srv.server_address[1]
         self.thread = threading.Thread(target=self.srv.serve_forever, daemon=True)
         self.thread.start()
@@ -29,12 +27,18 @@ class BridgeTest(unittest.TestCase):
         self.srv.shutdown()
         self.srv.server_close()
         self.thread.join(timeout=2)
-        grant_bridge.PENDING_FILE = self._orig
+        grant_bridge.bridge.PENDING_FILE = self._orig
         self.tmp.cleanup()
 
-    def _req(self, path, method="GET", headers=None):
+    def _req(self, path, method="GET", headers=None, data=None):
+        body = None
+        if data is not None:
+            body = data if isinstance(data, (bytes, bytearray)) else json.dumps(data).encode("utf-8")
         req = urllib.request.Request(
-            f"http://127.0.0.1:{self.port}{path}", method=method, headers=headers or {}
+            f"http://127.0.0.1:{self.port}{path}",
+            data=body,
+            method=method,
+            headers=headers or {},
         )
         try:
             with urllib.request.urlopen(req, timeout=3) as r:
@@ -48,6 +52,7 @@ class BridgeTest(unittest.TestCase):
     def test_grant_poll_state_flow(self):
         code, _, body = self._req("/grant", method="POST")
         self.assertEqual(code, 200)
+        self.assertEqual(body["granted"], 1)
         self.assertEqual(body["pending"], 1)
 
         code, _, body = self._req("/state")
@@ -59,6 +64,35 @@ class BridgeTest(unittest.TestCase):
 
         code, _, body = self._req("/poll")
         self.assertEqual(body["pending"], 0)
+
+    def test_grant_accepts_count_body(self):
+        code, _, body = self._req("/grant", method="POST", data={"count": 7})
+        self.assertEqual(code, 200)
+        self.assertEqual(body["granted"], 7)
+        self.assertEqual(body["pending"], 7)
+
+        _, _, state = self._req("/state")
+        self.assertEqual(state["pending"], 7)
+
+        _, _, polled = self._req("/poll")
+        self.assertEqual(polled["pending"], 7)
+
+    def test_grant_rejects_invalid_count(self):
+        for bad in (
+            {"count": 0},
+            {"count": -1},
+            {"count": 21},
+            {"count": "3"},
+            {"count": True},
+            {"count": 2.5},
+            b"{not json",
+        ):
+            with self.subTest(bad=bad):
+                code, _, body = self._req("/grant", method="POST", data=bad)
+                self.assertEqual(code, 400)
+                self.assertIn("error", body)
+        _, _, state = self._req("/state")
+        self.assertEqual(state["pending"], 0)
 
     def test_browser_origin_cannot_grant(self):
         code, _, body = self._req(

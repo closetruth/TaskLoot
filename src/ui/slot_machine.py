@@ -58,7 +58,7 @@ QPushButton#StopBtn:disabled {{ color: #5a5e6e; border-color: #2a2d38; }}
 
 _SYM_COIN = 0
 _SYM_DIAMOND = 1
-_SYM_POINT = 2   # 点：发外部 count（经 /api/grant 发放）
+_SYM_POINT = 2   # 点：发外部滑动额度 count（经 webpage-lock /grant 发放）
 _SYM_NOTE = 3     # ♪：给试听券
 
 # ── 物理带（22格，3轴共用，玩家看到的滚动画面）──
@@ -180,8 +180,8 @@ _GRANT_COUNT_WEIGHTS = tuple(
     float(v) ** (-_GRANT_COUNT_ALPHA) for v in _GRANT_COUNT_VALUES
 )
 
-# 「点」的外部发放接口。
-_GRANT_URL = "http://127.0.0.1:8000/api/grant"
+# 「点」的外部发放接口（webpage-lock 本地桥接）。
+_GRANT_URL = "http://127.0.0.1:8765/grant"
 _GRANT_TIMEOUT = 2.0
 
 _TICK_MS = 16             # 60fps 连续滚动
@@ -402,7 +402,7 @@ def draw_grant_count(rng: Optional[random.Random] = None) -> int:
 
 
 def _post_grant(count: int) -> bool:
-    """POST /api/grant 发放 count；失败只记日志，不抛异常、不阻塞主流程。"""
+    """POST webpage-lock /grant 发放 count 次滑动额度；失败只记日志、不阻塞。"""
     data = json.dumps({"count": int(count)}).encode("utf-8")
     req = urllib.request.Request(
         _GRANT_URL,
@@ -418,11 +418,23 @@ def _post_grant(count: int) -> bool:
         return False
 
 
+def _grant_via_ledger(count: int) -> bool:
+    """同进程优先发放额度（内置网页自控默认路径），失败再回退 HTTP bridge。"""
+    try:
+        from ..webpage_lock_bridge import grant_swipe
+
+        grant_swipe(count)  # 账本入账 + 通知内置浏览器/监听者
+        return True
+    except Exception:
+        logger.warning("ledger grant 失败，回退 HTTP bridge", exc_info=True)
+    return _post_grant(count)
+
+
 def deliver_slot_prizes(prizes: SlotPrizes, inventory: Inventory) -> None:
     """老虎机产出的统一发放入口：背包入账 + 外部 count 发放。"""
     prizes.apply(inventory)
     if prizes.grant_count > 0:
-        _post_grant(prizes.grant_count)
+        _grant_via_ledger(prizes.grant_count)
 
 
 def song_names() -> List[str]:
@@ -1138,7 +1150,7 @@ class SlotMachineDialog(QDialog):
             currency = "金币" if triple == _SYM_COIN else "钻石"
             lines.append(f"三同{_SYM_CHAR[triple]}！额外 +{format_amount(amount)} {currency}")
         elif triple == _SYM_POINT:
-            lines.append(f"三同点！发放 {prizes.grant_count} 点")
+            lines.append(f"三同点！可刷次数 +{prizes.grant_count}（1 点 = 1 次，当天有效）")
         elif triple == _SYM_NOTE:
             total = sum(prizes.song_tokens.values())
             lines.append(f"三同♪！获得 {total} 张试听券")
@@ -1147,7 +1159,7 @@ class SlotMachineDialog(QDialog):
         elif pair == _SYM_DIAMOND:
             lines.append(f"两同钻！+{format_amount(prizes.reward.diamond)} 钻石")
         elif pair == _SYM_POINT:
-            lines.append(f"两同点！+{prizes.grant_count} 点")
+            lines.append(f"两同点！可刷次数 +{prizes.grant_count}（当天有效）")
         elif pair == _SYM_NOTE:
             lines.append(f"两同♪！+{sum(prizes.song_tokens.values())} 张试听券")
         # 试听券列表
@@ -1294,7 +1306,7 @@ def _describe_prizes(prizes: SlotPrizes) -> str:
     if prizes.reward.diamond:
         parts.append(f"钻石 {prizes.reward.diamond}")
     if prizes.grant_count:
-        parts.append(f"点 ×{prizes.grant_count}")
+        parts.append(f"可刷次数 +{prizes.grant_count}")
     if prizes.song_tokens:
         parts.append(
             "试听券 " + "、".join(f"{n}×{c}" for n, c in prizes.song_tokens.items())
