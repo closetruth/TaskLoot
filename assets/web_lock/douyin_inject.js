@@ -17,11 +17,16 @@
   const LOCK_CLASS = "dy-discipline-locked";
   const LOCK_STYLE_ID = "dy-discipline-lock-style";
   const BADGE_ID = "dy-discipline-badge";
+  const SPEED_BTN_ID = "dy-discipline-speed";
+  const SPEED_KEY = "aimloot_web_lock_speed";
+  const SPEEDS = [1, 3, 4];
   // 需要拦截的滚动/翻页事件（wheel=鼠标滚轮，touchmove=触屏，keydown=键盘翻页）
   const blockedEvents = ["wheel", "touchmove", "keydown"];
 
   let overlay = null;
   let badge = null;
+  let speedBtn = null;
+  let speedRate = 1;
   let initialized = false;   // 是否已建立“首条基准”
   let lastElem = null;       // 当前槽位的 <video>
   let lastSrc = "";          // 当前视频源，用于同元素换源兜底判定
@@ -111,6 +116,7 @@
     setVideosHidden(false);
     disableBlocking();
     thawVideos();
+    applySpeedToVideos();
   }
 
   function updateBadge() {
@@ -134,10 +140,66 @@
     } catch (_) {}
   }
 
+  function updateSpeedButton() {
+    try {
+      if (!stateKnown || locked) {
+        if (speedBtn) speedBtn.style.display = "none";
+        return;
+      }
+      if (!speedBtn) {
+        speedBtn = document.createElement("button");
+        speedBtn.id = SPEED_BTN_ID;
+        speedBtn.type = "button";
+        speedBtn.title = "点击切换倍速（1x / 3x / 4x）";
+        speedBtn.style.cssText =
+          "position:fixed;top:46px;right:16px;z-index:2147483646;" +
+          "padding:6px 12px;border:1px solid rgba(255,255,255,.22);border-radius:999px;" +
+          "background:rgba(0,0,0,.65);color:#fff;cursor:pointer;pointer-events:auto;" +
+          "font:12px/1.4 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;" +
+          "user-select:none;white-space:nowrap;touch-action:manipulation;";
+        speedBtn.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (locked || lockReason()) return;
+          cycleSpeed();
+        });
+        document.documentElement.appendChild(speedBtn);
+      }
+      speedBtn.style.display = "block";
+      speedBtn.textContent = "倍速 " + speedRate + "x";
+    } catch (_) {}
+  }
+
+  function applySpeedToVideos() {
+    if (locked) return;
+    document.querySelectorAll("video").forEach(function (v) {
+      try {
+        if (Math.abs(v.playbackRate - speedRate) > 0.01) v.playbackRate = speedRate;
+        if (Math.abs(v.defaultPlaybackRate - speedRate) > 0.01) v.defaultPlaybackRate = speedRate;
+      } catch (_) {}
+    });
+  }
+
+  function loadSpeed() {
+    try {
+      const saved = Number(window.localStorage.getItem(SPEED_KEY));
+      if (SPEEDS.indexOf(saved) >= 0) speedRate = saved;
+    } catch (_) {}
+  }
+
+  function cycleSpeed() {
+    const idx = SPEEDS.indexOf(speedRate);
+    speedRate = SPEEDS[(idx + 1) % SPEEDS.length];
+    try { window.localStorage.setItem(SPEED_KEY, String(speedRate)); } catch (_) {}
+    applySpeedToVideos();
+    updateSpeedButton();
+  }
+
   function renderLock() {
     if (lockReason()) ensureOverlay();
     else removeOverlay();
     updateBadge();
+    updateSpeedButton();
   }
 
   function blockHandler(e) { e.preventDefault(); e.stopPropagation(); return false; }
@@ -323,9 +385,20 @@
   document.addEventListener("enterpictureinpicture", () => { if (locked) exitImmersive(); }, true);
   document.addEventListener("fullscreenchange", () => { if (locked) { exitImmersive(); freezeVideos(); } });
 
+  // 倍速保持：抖音播放器重置速度或新视频开始播放时重新套用
+  ["ratechange", "loadedmetadata", "play", "playing", "canplay"].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (!locked) applySpeedToVideos();
+    }, true);
+  });
+
+  loadSpeed();
+  applySpeedToVideos();
+
   setInterval(() => {
     if (locked) { freezeVideos(); return; }
     if (Date.now() - lastScrollAt >= 300) evaluate();
+    applySpeedToVideos();
   }, 1000);
 
   initBridge();

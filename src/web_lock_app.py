@@ -18,6 +18,8 @@ import urllib.request
 from pathlib import Path
 from typing import Optional
 
+from .web_lock.rules.douyin import DOUYIN_RULE
+
 logger = logging.getLogger(__name__)
 
 BRIDGE_BASE = "http://127.0.0.1:8765"
@@ -25,11 +27,11 @@ BRIDGE_TIMEOUT = 1.5
 
 _RULES = {
     "douyin": {
-        "id": "douyin",
+        "id": DOUYIN_RULE.id,
         "title": "AimLoot - 抖音网页版自控",
-        "url": "https://www.douyin.com/",
-        "hosts": ("www.douyin.com", "douyin.com"),
-        "inject": "douyin_inject.js",
+        "url": DOUYIN_RULE.home_url,
+        "hosts": DOUYIN_RULE.allowed_hosts + ("douyin.com",),
+        "inject": DOUYIN_RULE.inject_js,
     },
 }
 
