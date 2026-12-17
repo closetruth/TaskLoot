@@ -174,7 +174,7 @@ _FALLBACK_BASE = 1.0       # base 该币种为 0 时的兜底基准（宝箱场�
 # 权重 w(k) = k ** (-alpha)，alpha 越大越集中在小数、长尾越稀有。
 _GRANT_COUNT_MIN = 1
 _GRANT_COUNT_MAX = 20
-_GRANT_COUNT_ALPHA = 2.0
+_GRANT_COUNT_ALPHA = 0.9
 _GRANT_COUNT_VALUES = list(range(_GRANT_COUNT_MIN, _GRANT_COUNT_MAX + 1))
 _GRANT_COUNT_WEIGHTS = tuple(
     float(v) ** (-_GRANT_COUNT_ALPHA) for v in _GRANT_COUNT_VALUES
