@@ -55,6 +55,39 @@ class TaskManager:
     def _get_subtask(self, task: Task, subtask_id: str) -> Optional[Subtask]:
         return task.find_subtask(subtask_id)
 
+    def completion_requirements(
+        self,
+        task_id: str,
+        subtask_id: Optional[str] = None,
+    ) -> Optional[Tuple[int, int]]:
+        """返回 (未完成叶子数, 未领取奖励数)。
+
+        subtask_id 为 None 时统计整个目标，否则统计该子目标及其整棵子树。
+        未领取奖励按节点计数：已完成未领取的叶子，或仍挂有 pending 的节点。
+        """
+        t = self.get(task_id)
+        if t is None:
+            return None
+        if subtask_id:
+            root = self._get_subtask(t, subtask_id)
+            if root is None:
+                return None
+            nodes = list(root.iter_subtree())
+        else:
+            nodes = list(t.iter_subtasks())
+        leaves = [n for n in nodes if n.is_leaf()]
+        unfinished = sum(1 for n in leaves if not n.done)
+        unclaimed = 0
+        for n in nodes:
+            if n.rewards_claimed:
+                continue
+            if n.is_leaf():
+                if n.done or n.pending_rewards:
+                    unclaimed += 1
+            elif n.pending_rewards:
+                unclaimed += 1
+        return unfinished, unclaimed
+
     def _sync_current_subtask(self, task: Task) -> None:
         for leaf in task.iter_leaves():
             if not leaf.done:
@@ -182,15 +215,19 @@ class TaskManager:
         bonus = self._completion_bonus()
         changed = False
         for sub in task.iter_subtasks():
-            if sub.rewards_claimed or not sub.pending_rewards:
+            if sub.rewards_claimed:
                 continue
-            if only_claimable and not sub.is_claimable():
+            if only_claimable:
+                if not sub.is_claimable():
+                    continue
+            elif not sub.pending_rewards and not (sub.is_leaf() and sub.done):
                 continue
             will_set_claimed = sub.is_leaf() and sub.done
             total = sub.pending_summary()
-            if sub.done and sub.is_leaf():
+            if will_set_claimed:
                 total.gold += bonus
-            self.state.inventory.add(total)
+            if not total.is_empty() or sub.pending_rewards:
+                self.state.inventory.add(total)
             sub.pending_rewards.clear()
             if will_set_claimed:
                 sub.rewards_claimed = True
@@ -326,15 +363,22 @@ class TaskManager:
         t = self.get(task_id)
         if not t or t.status == TaskStatus.COMPLETED:
             return None
-        if t.has_unclaimed_subtasks():
+        if not self.can_complete_task(task_id):
             return None
         self._settle_subtask_rewards(t)
+        now = time.time()
+        for sub in t.iter_subtasks():
+            if sub.is_container():
+                sub.done = True
+                sub.rewards_claimed = True
+                if sub.completed_at is None:
+                    sub.completed_at = now
         total = t.pending_summary()
         self.state.inventory.add(total)
         t.completed_reward_gold, t.completed_reward_diamond = t.earned_totals()
         t.pending_rewards.clear()
         t.status = TaskStatus.COMPLETED
-        t.completed_at = time.time()
+        t.completed_at = now
         t.current_subtask_id = None
         logger.info("完成任务「%s」(id=%s) 结算 gold=%.1f diamond=%.1f",
                     t.title, task_id, total.gold, total.diamond)
@@ -344,7 +388,8 @@ class TaskManager:
         t = self.get(task_id)
         if not t or t.status == TaskStatus.COMPLETED:
             return False
-        return not t.has_unclaimed_subtasks()
+        req = self.completion_requirements(task_id)
+        return req is not None and req[0] == 0
 
     def delete(self, task_id: str) -> bool:
         t = self.get(task_id)
@@ -537,6 +582,75 @@ class TaskManager:
         if sub.is_claimable():
             return self.claim_subtask_reward(task_id, subtask_id)
         return None
+
+    def complete_subtask_group(
+        self, task_id: str, subtask_id: str,
+    ) -> Optional[Reward]:
+        """完成父分组：要求子树所有叶子已完成；结算未领取奖励并标记整组完成。
+
+        返回本次实际结算的 Reward（可能为空 Reward，表示没有新增奖励）；
+        不满足条件或无需完成时返回 None。
+        """
+        t = self.get(task_id)
+        if not t or t.status == TaskStatus.COMPLETED:
+            return None
+        root = self._get_subtask(t, subtask_id)
+        if root is None or not root.is_container():
+            return None
+        if root.done and root.rewards_claimed:
+            return None
+        req = self.completion_requirements(task_id, subtask_id)
+        if req is None or req[0] > 0:
+            return None
+
+        bonus = self._completion_bonus()
+        nodes = list(root.iter_subtree())
+        settled = Reward()
+        for node in nodes:
+            if node.rewards_claimed:
+                continue
+            if node.is_container():
+                if node.pending_rewards:
+                    part = node.pending_summary()
+                    self.state.inventory.add(part)
+                    settled.gold += part.gold
+                    settled.diamond += part.diamond
+                    node.pending_rewards.clear()
+                continue
+            # 叶子此时都已 done；发放尚未领取的 pending 与完成奖
+            part = node.pending_summary()
+            part.gold += bonus
+            self.state.inventory.add(part)
+            settled.gold += part.gold
+            settled.diamond += part.diamond
+            node.pending_rewards.clear()
+            node.rewards_claimed = True
+
+        now = time.time()
+        node_ids = {n.id for n in nodes}
+        for node in nodes:
+            if node.is_container():
+                node.done = True
+                node.rewards_claimed = True
+                if node.completed_at is None:
+                    node.completed_at = now
+            elif node.done and node.completed_at is None:
+                node.completed_at = now
+
+        cur = t.find_subtask(t.current_subtask_id) if t.current_subtask_id else None
+        if t.current_subtask_id and (
+            t.current_subtask_id in node_ids or cur is None or cur.done
+        ):
+            t.current_subtask_id = None
+            self._sync_current_subtask(t)
+        logger.info(
+            "完成父目标「%s」(task_id=%s) 结算 gold=%.1f diamond=%.1f",
+            root.title,
+            task_id,
+            settled.gold,
+            settled.diamond,
+        )
+        return settled
 
     def delete_subtask(self, task_id: str, subtask_id: str) -> bool:
         t = self.get(task_id)

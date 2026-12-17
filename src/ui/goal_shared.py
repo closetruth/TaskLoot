@@ -51,6 +51,7 @@ def goal_detail_actions_signature(task: Task, sub: Subtask | None) -> tuple:
             and task.current_subtask() is None
         )
         return ("goal", task.id, task.status, has_unfocused_subs)
+    leaves = list(sub.iter_leaves())
     return (
         "sub",
         task.id,
@@ -66,6 +67,9 @@ def goal_detail_actions_signature(task: Task, sub: Subtask | None) -> tuple:
         sub.time_target_met(),
         task.current_subtask_id,
         task.status,
+        len(leaves),
+        sum(1 for s in leaves if s.done),
+        sum(1 for s in leaves if s.done and not s.rewards_claimed),
     )
 
 

@@ -28,7 +28,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..currency_display import CurrencyDisplay
-from ..goal_actions import try_complete_goal, try_delete_goal
+from ..goal_actions import (
+    try_complete_goal,
+    try_complete_subtask_group,
+    try_delete_goal,
+)
 from ..models import AppState, Subtask, Task, TaskStatus
 from ..storage import save_state
 from ..task_manager import TaskManager
@@ -1337,6 +1341,14 @@ class GoalTreeArea(QWidget):
             return
         sub = task.find_subtask(subtask_id)
         if sub is None:
+            return
+        if sub.is_container():
+            if not try_complete_subtask_group(
+                self, self.manager, task_id, subtask_id
+            ):
+                return
+            self.goal_completed.emit()
+            self._request_state_sync()
             return
         was_done = sub.done
         reward = self.manager.complete_and_claim_subtask(task_id, subtask_id)

@@ -20,7 +20,11 @@ from PySide6.QtWidgets import (
 )
 
 from .branding import window_title
-from .goal_actions import try_complete_goal, try_delete_goal
+from .goal_actions import (
+    try_complete_goal,
+    try_complete_subtask_group,
+    try_delete_goal,
+)
 from .models import AppState, Task, TaskStatus
 from .task_manager import TaskManager
 from .ui.confirm import ask_yes_no
@@ -329,6 +333,15 @@ class TaskDialog(QDialog):
             sub = task.find_subtask(extra)
             if sub is None:
                 self.refresh()
+                return
+            if sub.is_container():
+                if not try_complete_subtask_group(
+                    self, self.manager, task_id, extra
+                ):
+                    self.refresh()
+                    return
+                self.goal_completed.emit()
+                self._emit_state_changed()
                 return
             if not sub.can_finish():
                 if not sub.done:

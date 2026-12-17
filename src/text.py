@@ -431,7 +431,9 @@ def format_tree_node_html(
         ops = sub.rollup_operations()
         secs = sub.rollup_active_seconds()
         prefix = ""
-        if is_current and not sub.done:
+        if sub.done:
+            prefix = f'<span style="color:{_COLOR_MARKER};font-weight:700">✓ </span>'
+        elif is_current and not sub.done:
             prefix = f'<span style="color:{_COLOR_CURRENT};font-weight:700">● </span>'
         inner = (
             f"{prefix}"

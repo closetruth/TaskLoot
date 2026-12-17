@@ -46,6 +46,15 @@ class GoalTreeSharedLogicTests(unittest.TestCase):
         active = goal_detail_actions_signature(task, None)
         self.assertNotEqual(paused, active)
 
+    def test_goal_detail_signature_tracks_container_child_progress(self):
+        a = Subtask(title="A")
+        group = Subtask(title="组", children=[a])
+        task = Task(title="t", subtasks=[group], status=TaskStatus.ACTIVE)
+        before = goal_detail_actions_signature(task, group)
+        a.done = True
+        after = goal_detail_actions_signature(task, group)
+        self.assertNotEqual(before, after)
+
     def test_project_root_contains_run_py(self):
         self.assertTrue((project_root() / "run.py").exists())
 

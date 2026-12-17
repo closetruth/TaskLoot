@@ -178,6 +178,79 @@ class TaskManagerFlowTests(unittest.TestCase):
         m.add_subtask(t.id, "A", target_minutes=10)
         self.assertIsNone(m.complete(t.id))
 
+    def test_complete_task_allows_unclaimed_when_all_leaves_done(self):
+        state, m = _make(self)
+        t = m.create("甲")
+        sub = m.add_subtask(t.id, "A", target_minutes=1)
+        sub.done = True
+        sub.pending_rewards.append(Reward(gold=2.0))
+        self.assertEqual(m.completion_requirements(t.id), (0, 1))
+        self.assertTrue(m.can_complete_task(t.id))
+        reward = m.complete(t.id)
+        self.assertIsNotNone(reward)
+        self.assertEqual(t.status.value, "completed")
+        self.assertTrue(sub.rewards_claimed)
+        self.assertEqual(state.inventory.gold, 2.5, "pending 2.0 + 完成奖 0.5")
+
+    def test_complete_subtask_group_requires_all_leaves_done(self):
+        state, m = _make(self)
+        t = m.create("甲")
+        group = m.add_subtask(t.id, "组", target_minutes=1)
+        a = m.add_subtask(t.id, "A", target_minutes=1, parent_subtask_id=group.id)
+        b = m.add_subtask(t.id, "B", target_minutes=1, parent_subtask_id=group.id)
+        self.assertIsNone(m.complete_subtask_group(t.id, group.id), "子目标未完成不可完成父目标")
+        self.assertFalse(group.done)
+
+        a.active_seconds = a.target_seconds
+        m.complete_and_claim_subtask(t.id, a.id)
+        self.assertIsNone(m.complete_subtask_group(t.id, group.id), "仍有子目标未完成")
+        b.active_seconds = b.target_seconds
+        m.complete_and_claim_subtask(t.id, b.id)
+        self.assertEqual(m.completion_requirements(t.id, group.id), (0, 0))
+
+        reward = m.complete_subtask_group(t.id, group.id)
+        self.assertIsNotNone(reward, "全部完成且已领取应可直接完成父目标")
+        self.assertTrue(reward.is_empty())
+        self.assertTrue(group.done)
+        self.assertTrue(group.rewards_claimed)
+        self.assertIsNotNone(group.completed_at)
+        self.assertIsNone(t.current_subtask_id)
+
+    def test_complete_subtask_group_settles_unclaimed_rewards(self):
+        state, m = _make(self)
+        t = m.create("甲")
+        group = m.add_subtask(t.id, "组", target_minutes=1)
+        a = m.add_subtask(t.id, "A", target_minutes=1, parent_subtask_id=group.id)
+        b = m.add_subtask(t.id, "B", target_minutes=1, parent_subtask_id=group.id)
+        a.done = True
+        a.pending_rewards.append(Reward(gold=1.0))
+        b.done = True
+        b.rewards_claimed = True
+        self.assertEqual(m.completion_requirements(t.id, group.id), (0, 1))
+
+        reward = m.complete_subtask_group(t.id, group.id)
+        self.assertIsNotNone(reward)
+        self.assertAlmostEqual(reward.gold, 1.5, "pending 1.0 + 完成奖 0.5")
+        self.assertEqual(state.inventory.gold, 1.5)
+        self.assertTrue(a.rewards_claimed)
+        self.assertTrue(b.rewards_claimed)
+        self.assertTrue(group.done)
+        self.assertTrue(group.rewards_claimed)
+
+    def test_complete_nested_subtask_group(self):
+        state, m = _make(self)
+        t = m.create("甲")
+        outer = m.add_subtask(t.id, "外层", target_minutes=1)
+        inner = m.add_subtask(t.id, "内层", target_minutes=1, parent_subtask_id=outer.id)
+        leaf = m.add_subtask(t.id, "叶子", target_minutes=1, parent_subtask_id=inner.id)
+        leaf.done = True
+        leaf.rewards_claimed = True
+        reward = m.complete_subtask_group(t.id, outer.id)
+        self.assertIsNotNone(reward)
+        self.assertTrue(outer.done and outer.rewards_claimed)
+        self.assertTrue(inner.done and inner.rewards_claimed)
+        self.assertTrue(leaf.done and leaf.rewards_claimed)
+
     def test_tick_active_time_counts_focused_leaf(self):
         state, m = _make(self)
         t = m.create("甲")

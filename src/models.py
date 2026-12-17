@@ -73,6 +73,11 @@ class Subtask:
         for child in self.children:
             yield from child.iter_subtree()
 
+    def iter_leaves(self) -> Iterator["Subtask"]:
+        for node in self.iter_subtree():
+            if node.is_leaf():
+                yield node
+
     def find_by_id(self, subtask_id: str) -> Optional["Subtask"]:
         if self.id == subtask_id:
             return self
@@ -349,7 +354,7 @@ class Task:
         return sub
 
     def has_unclaimed_subtasks(self) -> bool:
-        """叶子未完成，或仍有 pending / 未领取完成奖时，不可完成父目标。"""
+        """子树里是否还有未完成叶子或未领取奖励（用于判断/显示）。"""
         for s in self.iter_leaves():
             if not s.done:
                 return True

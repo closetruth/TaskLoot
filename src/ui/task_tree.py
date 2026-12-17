@@ -318,6 +318,19 @@ def build_subtask_action_buttons(
         btn = _make_action_btn("✓", tooltip="完成并领取", parent=wrap)
         _connect_callback(btn, callbacks.on_complete)
         lay.addWidget(btn)
+    if (
+        can_start
+        and sub.is_container()
+        and not (sub.done and sub.rewards_claimed)
+        and callbacks.on_complete is not None
+    ):
+        btn = _make_action_btn(
+            "✓",
+            tooltip="完成此父目标（需先完成所有子目标）",
+            parent=wrap,
+        )
+        _connect_callback(btn, callbacks.on_complete)
+        lay.addWidget(btn)
 
     wrap.setVisible(False)
     return wrap
@@ -355,14 +368,23 @@ def append_subtask_detail_actions(
     can_modify = can_start
 
     if sub.is_container():
-        if not (sub.done and sub.rewards_claimed) and callbacks.on_delete is not None:
-            btn = _make_detail_action_btn(
-                "删除",
-                object_name="Danger",
-                tooltip="删除此分组",
-            )
-            _connect_callback(btn, callbacks.on_delete)
-            layout.addWidget(btn)
+        if not (sub.done and sub.rewards_claimed):
+            if can_start and callbacks.on_complete is not None:
+                btn = _make_detail_action_btn(
+                    "完成",
+                    object_name="Primary",
+                    tooltip="完成此父目标（需先完成所有子目标）",
+                )
+                _connect_callback(btn, callbacks.on_complete)
+                layout.addWidget(btn)
+            if callbacks.on_delete is not None:
+                btn = _make_detail_action_btn(
+                    "删除",
+                    object_name="Danger",
+                    tooltip="删除此分组",
+                )
+                _connect_callback(btn, callbacks.on_delete)
+                layout.addWidget(btn)
         return
 
     if not sub.is_leaf():
