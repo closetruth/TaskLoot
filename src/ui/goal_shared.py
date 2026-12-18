@@ -1,4 +1,4 @@
-"""悬浮窗与目标管理对话框共用的目标树构建。"""
+"""悬浮窗与任务管理对话框共用的任务树构建。"""
 from __future__ import annotations
 
 from typing import Callable, Optional
@@ -93,7 +93,7 @@ def parse_decompose_titles(text: str) -> list[str]:
 def prompt_decompose_titles(parent: QWidget) -> list[str] | None:
     text, ok = QInputDialog.getText(
         parent,
-        "分解目标",
+        "分解任务",
         "子项名称（多个用逗号分隔）：",
         text="子项1, 子项2",
     )
@@ -113,7 +113,7 @@ def make_fold_button(*, expanded: bool, on_click: Callable[[], None]) -> QPushBu
 
 
 def make_empty_subtasks_hint() -> QLabel:
-    hint = QLabel("添加目标后开始累计奖励")
+    hint = QLabel("添加任务后开始累计奖励")
     hint.setObjectName("SubGoalList")
     hint.setWordWrap(True)
     hint.setContentsMargins(22, 0, 4, 0)

@@ -26,7 +26,7 @@
   // ---------- 锁定 UI ----------
 
   function lockText(credits) {
-    return credits > 0 ? "剩余 " + credits + " 次滑动" : "额度用完，去完成一个目标再来滑";
+    return credits > 0 ? "剩余 " + credits + " 次滑动" : "额度用完，去完成一个任务再来滑";
   }
 
   function setVideosHidden(hidden) {
@@ -50,7 +50,7 @@
         '<div style="font-size:52px;margin-bottom:16px;">🔒</div>' +
         '<div style="font-size:22px;font-weight:700;margin-bottom:10px;">今日额度已用完</div>' +
         '<div class="dy-lock-msg" style="font-size:15px;color:rgba(255,255,255,.85);margin-bottom:14px;"></div>' +
-        '<div style="font-size:12px;color:rgba(255,255,255,.5);line-height:1.7;">点右上角插件图标<br>完成一个目标，解锁 +1 次滑动</div>';
+        '<div style="font-size:12px;color:rgba(255,255,255,.5);line-height:1.7;">点右上角插件图标<br>完成一个任务，解锁 +1 次滑动</div>';
       overlay.appendChild(inner);
       overlay.style.cssText =
         "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;" +

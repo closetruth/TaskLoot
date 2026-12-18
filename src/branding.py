@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 APP_NAME = "AimLoot"
-APP_NAME_ZH = "目标奖励管理工具"
+APP_NAME_ZH = "任务奖励管理工具"
 TRAY_TOOLTIP = f"{APP_NAME} - {APP_NAME_ZH}"
 
 

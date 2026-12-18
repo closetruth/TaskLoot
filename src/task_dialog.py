@@ -1,4 +1,4 @@
-"""目标管理对话框：创建 / 暂停 / 恢复 / 完成 / 删除目标。"""
+"""任务管理对话框：创建 / 暂停 / 恢复 / 完成 / 删除任务。"""
 from __future__ import annotations
 
 from typing import Optional
@@ -85,7 +85,7 @@ QLabel#EmptyHint { color: #6e7588; font-size: 13px; padding: 40px 20px; }
 
 
 class TaskCard(QFrame):
-    """单个目标卡片。"""
+    """单个任务卡片。"""
 
     action = Signal(str, str, str)  # (task_id, action_name, extra)
 
@@ -142,14 +142,14 @@ class TaskCard(QFrame):
         btn_row.setSpacing(8)
 
         if self.task.status == TaskStatus.ACTIVE:
-            b_complete = QPushButton("完成目标")
+            b_complete = QPushButton("完成任务")
             b_complete.setObjectName("Primary")
             b_complete.clicked.connect(
                 lambda _c=False: self.action.emit(self.task.id, "complete", "")
             )
             btn_row.addWidget(b_complete)
         elif self.task.status == TaskStatus.PAUSED:
-            b_complete = QPushButton("完成目标")
+            b_complete = QPushButton("完成任务")
             b_complete.setObjectName("Ghost")
             b_complete.clicked.connect(
                 lambda _c=False: self.action.emit(self.task.id, "complete", "")
@@ -181,7 +181,7 @@ class TaskCard(QFrame):
 
 
 class TaskDialog(QDialog):
-    """目标管理主对话框。"""
+    """任务管理主对话框。"""
 
     state_changed = Signal()
     subtask_claimed = Signal(str, object)  # (title, Reward)
@@ -195,7 +195,7 @@ class TaskDialog(QDialog):
         self._refreshing = False
         self._state_change_pending = False
 
-        self.setWindowTitle(window_title("目标管理"))
+        self.setWindowTitle(window_title("任务管理"))
         self.resize(640, 640)
         self.setStyleSheet(DIALOG_STYLESHEET)
         self._build()
@@ -211,9 +211,9 @@ class TaskDialog(QDialog):
         cl = QVBoxLayout(create_box)
         cl.setContentsMargins(14, 12, 14, 12)
         cl.setSpacing(8)
-        cl.addWidget(make_section_title("新建目标"))
+        cl.addWidget(make_section_title("新建任务"))
         self.input_title = QLineEdit()
-        self.input_title.setPlaceholderText("目标标题，例如：写完文档第 3 章")
+        self.input_title.setPlaceholderText("任务标题，例如：写完文档第 3 章")
         self.input_note = QTextEdit()
         self.input_note.setPlaceholderText("备注（可选）")
         self.input_note.setFixedHeight(56)
@@ -221,7 +221,7 @@ class TaskDialog(QDialog):
         cl.addWidget(self.input_note)
         bt = QHBoxLayout()
         bt.addStretch(1)
-        self.btn_create = QPushButton("创建目标")
+        self.btn_create = QPushButton("创建任务")
         self.btn_create.setObjectName("Primary")
         self.btn_create.clicked.connect(self._on_create)
         bt.addWidget(self.btn_create)
@@ -257,7 +257,7 @@ class TaskDialog(QDialog):
         title = self.input_title.text().strip()
         note = self.input_note.toPlainText().strip()
         if not title:
-            QMessageBox.information(self, "提示", "请输入目标标题")
+            QMessageBox.information(self, "提示", "请输入任务标题")
             return
         self.manager.create(title, note)
         self.input_title.clear()
@@ -351,7 +351,7 @@ class TaskDialog(QDialog):
                     QMessageBox.information(
                         self,
                         "提示",
-                        f"目标「{sub.title}」时长未达标（"
+                        f"任务「{sub.title}」时长未达标（"
                         f"{format_duration(sub.active_seconds)}/"
                         f"{format_duration(sub.target_seconds)}），暂不能完成。",
                     )
@@ -359,8 +359,8 @@ class TaskDialog(QDialog):
                 return
             ret = QMessageBox.question(
                 self,
-                "完成目标",
-                f"完成目标「{sub.title}」并领取奖励？",
+                "完成任务",
+                f"完成任务「{sub.title}」并领取奖励？",
             )
             if ret != QMessageBox.Yes:
                 self.refresh()
@@ -385,7 +385,7 @@ class TaskDialog(QDialog):
                 if sub.done or p.gold or p.diamond:
                     if not ask_yes_no(
                         self,
-                        "删除目标",
+                        "删除任务",
                         f"「{sub.title}」有未领取奖励，确定删除吗？",
                     ):
                         return
@@ -454,7 +454,7 @@ class TaskDialog(QDialog):
         layout: QVBoxLayout = tab["layout"]
         self._clear_tab_layout(layout)
         if not tasks:
-            empty = QLabel("暂无目标")
+            empty = QLabel("暂无任务")
             empty.setObjectName("EmptyHint")
             empty.setAlignment(Qt.AlignCenter)
             layout.addWidget(empty)

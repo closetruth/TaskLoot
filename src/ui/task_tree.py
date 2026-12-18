@@ -1,4 +1,4 @@
-"""目标树 UI 共享常量、行组件与行尾操作。"""
+"""任务树 UI 共享常量、行组件与行尾操作。"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -213,12 +213,12 @@ def apply_subtask_block_ui(
     selected: bool,
     focused: bool,
 ) -> None:
-    """设置子目标块选中/聚焦 QSS 属性。"""
+    """设置子任务块选中/聚焦 QSS 属性。"""
     _apply_widget_properties(block, selected=selected, focused=focused)
 
 
 def apply_goal_block_hover(block: QWidget, *, hovered: bool) -> None:
-    """设置目标块悬停 QSS 属性。"""
+    """设置任务块悬停 QSS 属性。"""
     _apply_widget_properties(block, hovered=hovered)
 
 
@@ -229,7 +229,7 @@ def apply_goal_block_ui(
     selected: bool,
     focused: bool,
 ) -> None:
-    """设置目标块运行/选中/子目标聚焦 QSS 属性。"""
+    """设置任务块运行/选中/子任务聚焦 QSS 属性。"""
     _apply_widget_properties(
         block,
         current=is_running,
@@ -240,13 +240,13 @@ def apply_goal_block_ui(
 
 
 def apply_goal_root_row_state(row: QWidget, *, is_running: bool) -> None:
-    """设置目标根行属性（块级高亮由 GoalBlock 承担，根行保持透明）。"""
+    """设置任务根行属性（块级高亮由 GoalBlock 承担，根行保持透明）。"""
     _apply_widget_properties(row, current=is_running, paused=not is_running)
 
 
 @dataclass
 class SubtaskActionCallbacks:
-    """子目标行尾操作回调。"""
+    """子任务行尾操作回调。"""
 
     on_focus: Optional[Callable[[], None]] = None
     on_pause: Optional[Callable[[], None]] = None
@@ -311,7 +311,7 @@ def build_subtask_action_buttons(
     if sub.is_leaf() and not sub.done:
         if is_current:
             if callbacks.on_pause is not None:
-                btn = _make_action_btn("||", tooltip="暂停整个目标", parent=wrap)
+                btn = _make_action_btn("||", tooltip="暂停整个任务", parent=wrap)
                 _connect_callback(btn, callbacks.on_pause)
                 lay.addWidget(btn)
     if can_start and sub.is_leaf() and sub.can_finish() and callbacks.on_complete is not None:
@@ -326,7 +326,7 @@ def build_subtask_action_buttons(
     ):
         btn = _make_action_btn(
             "✓",
-            tooltip="完成此父目标（需先完成所有子目标）",
+            tooltip="完成此父任务（需先完成所有子任务）",
             parent=wrap,
         )
         _connect_callback(btn, callbacks.on_complete)
@@ -359,7 +359,7 @@ def append_subtask_detail_actions(
     current_id: Optional[str],
     callbacks: SubtaskActionCallbacks,
 ) -> None:
-    """详情面板：子目标常显操作按钮（叶子 / 分组）。"""
+    """详情面板：子任务常显操作按钮（叶子 / 分组）。"""
     if task_status == TaskStatus.COMPLETED:
         return
 
@@ -373,7 +373,7 @@ def append_subtask_detail_actions(
                 btn = _make_detail_action_btn(
                     "完成",
                     object_name="Primary",
-                    tooltip="完成此父目标（需先完成所有子目标）",
+                    tooltip="完成此父任务（需先完成所有子任务）",
                 )
                 _connect_callback(btn, callbacks.on_complete)
                 layout.addWidget(btn)
@@ -398,7 +398,7 @@ def append_subtask_detail_actions(
                 btn = _make_detail_action_btn(
                     "暂停",
                     object_name="GoalPauseBtn",
-                    tooltip="暂停整个目标",
+                    tooltip="暂停整个任务",
                 )
                 _connect_callback(btn, callbacks.on_pause)
                 layout.addWidget(btn)
@@ -406,7 +406,7 @@ def append_subtask_detail_actions(
             btn = _make_detail_action_btn(
                 "开始运行",
                 object_name="GoalResumeBtn",
-                tooltip="开始运行此子目标",
+                tooltip="开始运行此子任务",
             )
             _connect_callback(btn, callbacks.on_focus)
             layout.addWidget(btn)
@@ -435,7 +435,7 @@ def append_subtask_detail_actions(
         btn = _make_detail_action_btn(
             "删除",
             object_name="Danger",
-            tooltip="删除此子目标",
+            tooltip="删除此子任务",
         )
         _connect_callback(btn, callbacks.on_delete)
         layout.addWidget(btn)

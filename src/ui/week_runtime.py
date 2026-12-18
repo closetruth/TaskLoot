@@ -45,7 +45,7 @@ ZOOM_MIN_SPAN = 3.0
 GRID_MIN_PX = 280
 GRID_PX_PER_HOUR = 32
 LEGEND_MAX_PX = 88
-ALL_GOALS_LABEL = "全部目标"
+ALL_GOALS_LABEL = "全部任务"
 # Match QTabWidget::pane in task_dialog; opaque so tall grid/legend clip.
 WEEK_PANE_BG = "#1a1b24"
 WEEK_SCROLL_QSS = f"""
@@ -82,11 +82,11 @@ def _paint_week_viewport_opaque(vp: QWidget) -> None:
 def format_running_status(state: AppState) -> str:
     active = state.active_task()
     if active is None:
-        return "当前没有运行中的目标"
+        return "当前没有运行中的任务"
     if active.subtasks:
         leaf = active.current_subtask()
         if leaf is None:
-            return "当前没有运行中的目标"
+            return "当前没有运行中的任务"
         return f"正在运行  顶层「{active.title}」  ·  「{leaf.title}」"
     return f"正在运行  顶层「{active.title}」"
 
@@ -402,7 +402,7 @@ class WeekRuntimePanel(QWidget):
         nav.addWidget(self.btn_next)
 
         filter_row = QHBoxLayout()
-        filter_row.addWidget(QLabel("顶层目标"))
+        filter_row.addWidget(QLabel("顶层任务"))
         self.combo_goal = QComboBox()
         self.combo_goal.setMinimumWidth(160)
         self.combo_goal.currentIndexChanged.connect(self._on_goal_filter_changed)

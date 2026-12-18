@@ -193,7 +193,7 @@ def resolve_runtime_labels(
     fallback_title: str = "",
     fallback_leaf_title: Optional[str] = None,
 ) -> tuple[str, Optional[str]]:
-    """有叶子则从树上现查顶层；扁平目标用 task_id。删掉的用快照回退。"""
+    """有叶子则从树上现查顶层；扁平任务用 task_id。删掉的用快照回退。"""
     if leaf_id:
         for task in state.tasks:
             sub = task.find_subtask(leaf_id)
@@ -251,6 +251,36 @@ def seconds_from_slices(slices: list[DaySlice]) -> float:
     total = 0.0
     for s in slices:
         total += max(0.0, (s.t1 - s.t0) * 3600.0)
+    return total
+
+
+def seconds_for_day(
+    log: RuntimeIntervalLog,
+    day: str,
+    now: float,
+    *,
+    task_ids: Optional[set[str]] = None,
+) -> float:
+    """指定本地日期内的任务运行秒数（包含当前 open interval 到 now）。
+
+    task_ids 不为 None 时只统计这些顶层任务，已删除任务的区间不计入。
+    """
+    try:
+        d0 = datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        return 0.0
+    d1 = d0 + timedelta(days=1)
+    a0, a1 = d0.timestamp(), d1.timestamp()
+    total = 0.0
+    for iv in _closed_view(log, now):
+        if iv.end is None:
+            continue
+        if task_ids is not None and iv.task_id not in task_ids:
+            continue
+        a = max(iv.start, a0)
+        b = min(iv.end, a1)
+        if b > a:
+            total += b - a
     return total
 
 

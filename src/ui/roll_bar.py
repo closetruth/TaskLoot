@@ -56,7 +56,7 @@ def _ease_block_ops() -> int:
 
 
 def _independent_cycle(units: int) -> Tuple[int, int, int]:
-    """把运行中目标的 units（操作数+秒）映射到独立视觉周期。"""
+    """把运行中任务的 units（操作数+秒）映射到独立视觉周期。"""
     total_ops = max(0, int(units))
     block = _ease_block_ops()
     blocks, rem = divmod(total_ops, block)
@@ -383,7 +383,7 @@ class EasedProgressBar(QWidget):
         origin_units: int = 0,
         relative: bool = False,
     ) -> bool:
-        """按运行中目标的 units 刷新。满格且 freeze_at_end 时停住不换轮。"""
+        """按运行中任务的 units 刷新。满格且 freeze_at_end 时停住不换轮。"""
         progress, span, cycle_id, now_holding = resolve_held_cycle(
             units,
             freeze_at_end=freeze_at_end,

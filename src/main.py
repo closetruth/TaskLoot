@@ -103,7 +103,7 @@ class Application(QObject):
                 QMessageBox.information(
                     None,
                     APP_NAME,
-                    f"已修复 {n} 个无法点完成的子目标。\n"
+                    f"已修复 {n} 个无法点完成的子任务。\n"
                     "时长已经达标的，选中后即可点「完成」。",
                 )
         self.sfx = SfxPlayer(self.state.settings)
@@ -203,7 +203,7 @@ class Application(QObject):
         act_show.triggered.connect(self._show_widget)
         menu.addAction(act_show)
 
-        act_tasks = QAction("目标管理", menu)
+        act_tasks = QAction("任务管理", menu)
         act_tasks.triggered.connect(self.show_task_dialog)
         menu.addAction(act_tasks)
 
@@ -303,7 +303,7 @@ class Application(QObject):
             self._inv_dialog.refresh()
 
     def _notify_subtask_claim(self, reward: Reward, *, title: str = "") -> None:
-        prefix = f"「{title}」" if title else "目标"
+        prefix = f"「{title}」" if title else "任务"
         text = f"{prefix}已领取 {format_reward_gain(reward.gold, reward.diamond)}"
         if self.tray.isVisible():
             self.tray.showMessage(APP_NAME, text, QSystemTrayIcon.MessageIcon.Information, 2500)
@@ -338,7 +338,7 @@ class Application(QObject):
         ):
             self.sfx.play_roll_hit(subtask_reward)
         self.widget.note_operation()
-        # 金钻只在记入目标时变；暂停中的开奖不要 kick
+        # 金钻只在记入任务时变；暂停中的开奖不要 kick
         if subtask_reward is not None and not subtask_reward.is_empty():
             self.widget.kick_currency_display()
         self._schedule_ui_flush(roll_changed=reward is not None, reward=reward)
@@ -359,7 +359,7 @@ class Application(QObject):
         self.sfx.play_goal_complete()
 
     def _on_subtask_claimed(self, title: str, reward: Reward) -> None:
-        logger.info("领取子目标「%s」: gold=%.1f diamond=%.1f", title, reward.gold, reward.diamond)
+        logger.info("领取子任务「%s」: gold=%.1f diamond=%.1f", title, reward.gold, reward.diamond)
         self._notify_subtask_claim(reward, title=title)
 
         from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
@@ -371,7 +371,7 @@ class Application(QObject):
                 deliver_slot_prizes(prizes, self.state.inventory)
                 self.widget.kick_currency_display()
 
-        dialog = SlotMachineDialog(base, task_title=f"子目标完成 · {title}", parent=self.widget)
+        dialog = SlotMachineDialog(base, task_title=f"子任务完成 · {title}", parent=self.widget)
         dialog.prize_decided.connect(_apply_slot_prizes)
         dialog.exec()
         dialog.deleteLater()
@@ -630,7 +630,7 @@ class Application(QObject):
             QMessageBox.warning(self.widget, "无法开始", msg)
 
     def play_word_arena(self) -> None:
-        """启动计算机词汇自走棋：泵事件；目标窗保持置顶可见，输入监控不暂停。"""
+        """启动计算机词汇自走棋：泵事件；任务窗保持置顶可见，输入监控不暂停。"""
         ok, msg = False, ""
         inv_vis = self._inv_dialog is not None and self._inv_dialog.isVisible()
         try:

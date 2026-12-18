@@ -1,4 +1,4 @@
-"""文件夹式目标计数：进度迁入 legacy 子叶子（加载迁移 / 分解 / 首次加子目标）。"""
+"""文件夹式任务计数：进度迁入 legacy 子叶子（加载迁移 / 分解 / 首次加子任务）。"""
 from __future__ import annotations
 
 import logging
@@ -70,7 +70,7 @@ def detach_subtask_progress_to_legacy(
 
 
 def detach_task_progress_to_legacy(task: Task) -> Optional[Subtask]:
-    """将扁平目标上的进度迁入根级 legacy 子叶子并清零父字段。"""
+    """将扁平任务上的进度迁入根级 legacy 子叶子并清零父字段。"""
     if not task_has_stored_progress(task):
         return None
     legacy = Subtask(
@@ -121,7 +121,7 @@ def _fix_current_subtask_id(task: Task) -> bool:
 
 
 def migrate_folder_accounting(state: AppState) -> bool:
-    """加载后一次性迁移：文件夹/父目标上的进度 → （原进度）子叶子。"""
+    """加载后一次性迁移：文件夹/父任务上的进度 → （原进度）子叶子。"""
     changed = False
     for task in state.tasks:
         if task.subtasks and task_has_stored_progress(task):
@@ -130,7 +130,7 @@ def migrate_folder_accounting(state: AppState) -> bool:
                 task.subtasks.insert(0, legacy)
                 changed = True
                 logger.info(
-                    "迁移目标「%s」父级进度 → legacy 子叶子",
+                    "迁移任务「%s」父级进度 → legacy 子叶子",
                     task.title,
                 )
         if task.subtasks and _migrate_subtask_tree(task.subtasks):

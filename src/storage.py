@@ -397,10 +397,10 @@ def _check_save_allowed(main_path: Path, new_data: dict) -> Optional[str]:
                     f"操作数异常回退（内存 {new_health['total_ops']} "
                     f"< 磁盘 {disk_health['total_ops']}）"
                 )
-            # 单次保存丢失 >1 个目标（正常逐个删除每次只少 1 个）
+            # 单次保存丢失 >1 个任务（正常逐个删除每次只少 1 个）
             tasks_dropped = disk_health["task_count"] - new_health["task_count"]
             if tasks_dropped > 1 and new_health["total_ops"] >= disk_health["total_ops"]:
-                return f"单次保存丢失 {tasks_dropped} 个目标"
+                return f"单次保存丢失 {tasks_dropped} 个任务"
             if _is_degraded(disk_health, new_health):
                 return "相较当前存档数据异常退化"
 
@@ -420,13 +420,13 @@ def _check_save_allowed(main_path: Path, new_data: dict) -> Optional[str]:
                     anchor_health["task_count"], new_health["task_count"],
                 )
                 return "相较可靠快照 data.json.anchor 数据异常退化"
-            # anchor 周期内丢失多个目标（允许逐个删除后分次保存）
+            # anchor 周期内丢失多个任务（允许逐个删除后分次保存）
             anchor_tasks_dropped = anchor_health["task_count"] - new_health["task_count"]
             if (
                 anchor_tasks_dropped > 1
                 and new_health["total_ops"] >= anchor_health["total_ops"]
             ):
-                return f"相较可靠快照丢失 {anchor_tasks_dropped} 个目标"
+                return f"相较可靠快照丢失 {anchor_tasks_dropped} 个任务"
 
     return None
 

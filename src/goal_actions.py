@@ -1,4 +1,4 @@
-"""目标级操作（完成 / 删除）共享 UI 逻辑。"""
+"""任务级操作（完成 / 删除）共享 UI 逻辑。"""
 from __future__ import annotations
 
 from typing import Callable, Optional
@@ -22,7 +22,7 @@ def _confirm_unclaimed(parent: QWidget, count: int) -> bool:
         return True
     return ask_yes_no(
         parent,
-        "完成目标",
+        "完成任务",
         f"还有 {count} 个奖励未领取，完成后将一并领取并结算，确定吗？",
     )
 
@@ -34,7 +34,7 @@ def try_complete_goal(
     *,
     before_slot: Optional[Callable[[], None]] = None,
 ) -> bool:
-    """尝试完成目标；成功返回 True。弹出老虎机判定额外奖励。"""
+    """尝试完成任务；成功返回 True。弹出老虎机判定额外奖励。"""
     task = manager.get(task_id)
     if task is None or task.status == TaskStatus.COMPLETED:
         return False
@@ -46,7 +46,7 @@ def try_complete_goal(
         QMessageBox.information(
             parent,
             "提示",
-            "请先完成所有子目标，再完成此目标。",
+            "请先完成所有子任务，再完成此任务。",
         )
         return False
     if not _confirm_unclaimed(parent, unclaimed):
@@ -57,7 +57,7 @@ def try_complete_goal(
     if before_slot is not None:
         before_slot()
     base = reward
-    dialog = SlotMachineDialog(base, task_title=f"目标完成 · {task.title}", parent=parent)
+    dialog = SlotMachineDialog(base, task_title=f"任务完成 · {task.title}", parent=parent)
     dialog.prize_decided.connect(lambda prizes: _apply_slot_prizes(manager, prizes))
     dialog.exec()
     dialog.deleteLater()
@@ -72,7 +72,7 @@ def try_complete_subtask_group(
     *,
     before_slot: Optional[Callable[[], None]] = None,
 ) -> bool:
-    """尝试完成父分组目标；成功返回 True，并像顶层目标一样弹出老虎机。"""
+    """尝试完成父分组任务；成功返回 True，并像顶层任务一样弹出老虎机。"""
     task = manager.get(task_id)
     if task is None or task.status == TaskStatus.COMPLETED:
         return False
@@ -87,7 +87,7 @@ def try_complete_subtask_group(
         QMessageBox.information(
             parent,
             "提示",
-            "请先完成所有子目标，再完成此父目标。",
+            "请先完成所有子任务，再完成此父任务。",
         )
         return False
     if not _confirm_unclaimed(parent, unclaimed):
@@ -99,7 +99,7 @@ def try_complete_subtask_group(
         before_slot()
     dialog = SlotMachineDialog(
         reward,
-        task_title=f"目标完成 · {sub.title}",
+        task_title=f"任务完成 · {sub.title}",
         parent=parent,
     )
     dialog.prize_decided.connect(lambda prizes: _apply_slot_prizes(manager, prizes))
@@ -109,13 +109,13 @@ def try_complete_subtask_group(
 
 
 def try_delete_goal(parent: QWidget, manager: TaskManager, task_id: str) -> bool:
-    """尝试删除目标；用户确认并删除后返回 True。"""
+    """尝试删除任务；用户确认并删除后返回 True。"""
     task = manager.get(task_id)
     if task is None:
         return False
     if not ask_yes_no(
         parent,
-        "删除目标",
+        "删除任务",
         f"确定要删除「{task.title}」吗？\n未领取的奖励将一并丢失。",
     ):
         return False

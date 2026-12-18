@@ -1,4 +1,4 @@
-"""单目标树面板：与悬浮窗一致的树 + 添加栏 + 详情区。"""
+"""单任务树面板：与悬浮窗一致的树 + 添加栏 + 详情区。"""
 from __future__ import annotations
 
 from typing import Optional
@@ -46,7 +46,7 @@ from ..text import (
 
 
 class GoalTreePanel(QWidget):
-    """单个目标的树形 UI：GoalBlock 树、外置添加栏、详情统计面板。"""
+    """单个任务的树形 UI：GoalBlock 树、外置添加栏、详情统计面板。"""
 
     action = Signal(str, str, str)  # task_id, action_name, extra
 
@@ -146,7 +146,7 @@ class GoalTreePanel(QWidget):
         add_outer.setContentsMargins(0, 0, 0, 0)
         add_outer.setSpacing(4)
 
-        self._add_title = QLabel("添加子目标")
+        self._add_title = QLabel("添加子任务")
         self._add_title.setObjectName("SectionTitle")
         self._add_title.setWordWrap(False)
         add_outer.addWidget(self._add_title)
@@ -155,7 +155,7 @@ class GoalTreePanel(QWidget):
         add_row.setSpacing(4)
         self._subgoal_input = QLineEdit()
         self._subgoal_input.setObjectName("SubGoalInput")
-        self._subgoal_input.setPlaceholderText("子目标标题…")
+        self._subgoal_input.setPlaceholderText("子任务标题…")
         self._subgoal_input.returnPressed.connect(self._on_add_subgoal)
         add_row.addWidget(self._subgoal_input, 1)
 
@@ -168,7 +168,7 @@ class GoalTreePanel(QWidget):
         self._subgoal_min_spin.setValue(default_min)
         self._subgoal_min_spin.setPrefix("最少 ")
         self._subgoal_min_spin.setSuffix(" 分")
-        self._subgoal_min_spin.setToolTip("新目标需运行的最短时间（达标后可完成领奖）")
+        self._subgoal_min_spin.setToolTip("新任务需运行的最短时间（达标后可完成领奖）")
         self._subgoal_min_spin.setFixedWidth(96)
         add_row.addWidget(self._subgoal_min_spin)
 
@@ -520,7 +520,7 @@ class GoalTreePanel(QWidget):
                         btn_start = QPushButton("开始运行")
                         btn_start.setObjectName("GoalResumeBtn")
                         btn_start.setCursor(Qt.PointingHandCursor)
-                        btn_start.setToolTip("聚焦第一个未完成的子目标")
+                        btn_start.setToolTip("聚焦第一个未完成的子任务")
                         btn_start.clicked.connect(
                             lambda _c=False, sid=first_leaf.id: self.action.emit(
                                 task.id, "subtask_focus", sid,
@@ -568,13 +568,13 @@ class GoalTreePanel(QWidget):
         if self._sub_add_parent_id:
             parent = self.task.find_subtask(self._sub_add_parent_id)
             if parent is not None:
-                title = f"正在向「{parent.title}」添加子目标"
+                title = f"正在向「{parent.title}」添加子任务"
                 self._add_title.setText(title)
                 self._add_title.setToolTip(title)
                 self._subgoal_input.setPlaceholderText(f"添加到「{parent.title}」下…")
                 return
             self._sub_add_parent_id = None
-        title = f"正在向「{self.task.title}」添加子目标"
+        title = f"正在向「{self.task.title}」添加子任务"
         self._add_title.setText(title)
         self._add_title.setToolTip(title)
         self._subgoal_input.setPlaceholderText(f"添加到「{self.task.title}」下…")

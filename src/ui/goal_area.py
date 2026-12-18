@@ -1,4 +1,4 @@
-"""目标树区域：滚动树、选中/悬停、详情面板、子目标操作。
+"""任务树区域：滚动树、选中/悬停、详情面板、子任务操作。
 
 从 FloatingWidget 拆出，独立管理树相关状态与几何同步。
 对外协作：state_changed（请求存档+刷新）、subtask_claimed（完成领奖通知）。
@@ -76,7 +76,7 @@ from ..text import (
 
 
 class GoalTreeArea(QWidget):
-    """目标树：顶层目标列表 + 子目标目录 + 详情面板 + 子目标操作。"""
+    """任务树：顶层任务列表 + 子任务目录 + 详情面板 + 子任务操作。"""
 
     state_changed = Signal()
     subtask_claimed = Signal(str, object)  # (title, Reward)
@@ -123,7 +123,7 @@ class GoalTreeArea(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(6)
 
-        # 目标树（父目标 + 子目标目录）
+        # 任务树（父任务 + 子任务目录）
         self.task_tree_section = QWidget()
         self.task_tree_section.setObjectName("TaskTreeSection")
         self.task_tree_section.setSizePolicy(
@@ -133,7 +133,7 @@ class GoalTreeArea(QWidget):
         tree_lay = QVBoxLayout(self.task_tree_section)
         tree_lay.setContentsMargins(0, 0, 0, 0)
         tree_lay.setSpacing(6)
-        tree_lay.addWidget(make_section_title("目标"))
+        tree_lay.addWidget(make_section_title("任务"))
 
         self.subgoals_scroll = QScrollArea()
         self.subgoals_scroll.setObjectName("SubGoalScroll")
@@ -184,7 +184,7 @@ class GoalTreeArea(QWidget):
         self.subgoals_hint.hide()
         tree_lay.addWidget(self.subgoals_hint)
 
-        self.subgoals_empty = QLabel("还没有目标")
+        self.subgoals_empty = QLabel("还没有任务")
         self.subgoals_empty.setObjectName("SubGoalList")
         self.subgoals_empty.setWordWrap(True)
         tree_lay.addWidget(self.subgoals_empty)
@@ -196,7 +196,7 @@ class GoalTreeArea(QWidget):
         actions_layout.setContentsMargins(0, 0, 0, 0)
         actions_layout.setSpacing(4)
 
-        self.subgoal_add_title = make_section_title("添加子目标")
+        self.subgoal_add_title = make_section_title("添加子任务")
         self.subgoal_add_title.setWordWrap(False)
         actions_layout.addWidget(self.subgoal_add_title)
 
@@ -204,7 +204,7 @@ class GoalTreeArea(QWidget):
         add_sub_row.setSpacing(4)
         self.subgoal_input = QLineEdit()
         self.subgoal_input.setObjectName("SubGoalInput")
-        self.subgoal_input.setPlaceholderText("子目标标题…")
+        self.subgoal_input.setPlaceholderText("子任务标题…")
         self.subgoal_input.returnPressed.connect(self._on_add_subgoal)
         add_sub_row.addWidget(self.subgoal_input, 1)
         default_min = max(
@@ -216,7 +216,7 @@ class GoalTreeArea(QWidget):
         self.subgoal_min_spin.setValue(default_min)
         self.subgoal_min_spin.setPrefix("最少 ")
         self.subgoal_min_spin.setSuffix(" 分")
-        self.subgoal_min_spin.setToolTip("新目标需运行的最短时间（达标后可完成领奖）")
+        self.subgoal_min_spin.setToolTip("新任务需运行的最短时间（达标后可完成领奖）")
         self.subgoal_min_spin.setFixedWidth(96)
         self.subgoal_min_spin.valueChanged.connect(self._on_subtask_min_changed)
         add_sub_row.addWidget(self.subgoal_min_spin)
@@ -232,7 +232,7 @@ class GoalTreeArea(QWidget):
         self.goal_detail_panel = QWidget()
         self.goal_detail_panel.setObjectName("GoalDetailPanel")
         # 面板内容随选中变化；忽略其垂直尺寸贡献，让外层布局分配面板高度，
-        # 否则点击目标树后详情面板的最小高度会把整个悬浮窗顶高
+        # 否则点击任务树后详情面板的最小高度会把整个悬浮窗顶高
         self.goal_detail_panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
         detail_lay = QVBoxLayout(self.goal_detail_panel)
         detail_lay.setContentsMargins(8, 6, 8, 6)
@@ -288,10 +288,10 @@ class GoalTreeArea(QWidget):
         v.addWidget(self.subgoal_actions)
         v.addWidget(self.goal_detail_panel)
 
-        self.goal_add_btn = QPushButton("新建顶层目标")
+        self.goal_add_btn = QPushButton("新建顶层任务")
         self.goal_add_btn.setObjectName("GoalAddBtn")
         self.goal_add_btn.setCursor(Qt.PointingHandCursor)
-        self.goal_add_btn.setToolTip("创建与当前列表并列的新目标（非子目标）")
+        self.goal_add_btn.setToolTip("创建与当前列表并列的新任务（非子任务）")
         self.goal_add_btn.clicked.connect(self._on_add_goal)
         v.addWidget(self.goal_add_btn)
 
@@ -372,7 +372,7 @@ class GoalTreeArea(QWidget):
         return task_id in self._expanded_goal_ids
 
     def _reveal_subtask_path(self, task_id: str, subtask_id: str) -> None:
-        """展开顶层目标并展开到子项的路径（不全树展开）。"""
+        """展开顶层任务并展开到子项的路径（不全树展开）。"""
         self._expanded_goal_ids.add(task_id)
         self.manager.expand_subtask_path(task_id, subtask_id)
 
@@ -510,7 +510,7 @@ class GoalTreeArea(QWidget):
     def _scrollbar_handle_tooltip(self, bar: QScrollBar) -> str:
         if bar is self.subgoals_hbar:
             return "左右拖动查看完整标题"
-        return "上下滚动目标列表"
+        return "上下滚动任务列表"
 
     def _show_scrollbar_handle_tooltip(self, bar: QScrollBar, event: QHelpEvent) -> bool:
         if not bar.isEnabled():
@@ -915,7 +915,7 @@ class GoalTreeArea(QWidget):
                         btn_start = QPushButton("开始运行")
                         btn_start.setObjectName("GoalResumeBtn")
                         btn_start.setCursor(Qt.PointingHandCursor)
-                        btn_start.setToolTip("聚焦第一个未完成的子目标")
+                        btn_start.setToolTip("聚焦第一个未完成的子任务")
                         leaf_tid = task.id
                         leaf_sid = first_leaf.id
                         btn_start.clicked.connect(
@@ -928,7 +928,7 @@ class GoalTreeArea(QWidget):
             complete_style = (
                 "Primary" if task.status == TaskStatus.ACTIVE else "Ghost"
             )
-            btn_complete = QPushButton("完成目标")
+            btn_complete = QPushButton("完成任务")
             btn_complete.setObjectName(complete_style)
             btn_complete.setCursor(Qt.PointingHandCursor)
             btn_complete.clicked.connect(
@@ -1135,7 +1135,7 @@ class GoalTreeArea(QWidget):
             self.subgoals_scroll.hide()
             self.subgoals_hbar.hide()
             self.subgoals_hint.hide()
-            self.subgoals_empty.setText("还没有目标")
+            self.subgoals_empty.setText("还没有任务")
             self.subgoals_empty.show()
             return
 
@@ -1258,7 +1258,7 @@ class GoalTreeArea(QWidget):
             text = f"「{sub.title}」有未领取奖励，确定删除吗？"
         else:
             text = f"确定删除「{sub.title}」吗？"
-        return ask_yes_no(self, "删除目标", text)
+        return ask_yes_no(self, "删除任务", text)
 
     def _update_action_visibility(self, active: Task | None) -> None:
         if not self._selected_task_id:
@@ -1329,7 +1329,7 @@ class GoalTreeArea(QWidget):
 
     def _on_sub_toggle_fold(self, task_id: str, subtask_id: str) -> None:
         if self.manager.toggle_subtask_expand(task_id, subtask_id):
-            # 子目标分组折叠后锚定用所属根行回正
+            # 子任务分组折叠后锚定用所属根行回正
             self._remember_tree_scroll_anchor(task_id)
             self._request_local_refresh()
 
@@ -1397,7 +1397,7 @@ class GoalTreeArea(QWidget):
             task = self._subgoal_target_task()
             parent = task.find_subtask(self._sub_add_parent_id) if task else None
             if parent is not None:
-                title = f"正在向「{parent.title}」添加子目标"
+                title = f"正在向「{parent.title}」添加子任务"
                 self.subgoal_add_title.setText(title)
                 self.subgoal_add_title.setToolTip(title)
                 self.subgoal_input.setPlaceholderText(f"添加到「{parent.title}」下…")
@@ -1405,21 +1405,21 @@ class GoalTreeArea(QWidget):
             self._sub_add_parent_id = None
         task = self._subgoal_target_task()
         if task is not None:
-            title = f"正在向「{task.title}」添加子目标"
+            title = f"正在向「{task.title}」添加子任务"
             self.subgoal_add_title.setText(title)
             self.subgoal_add_title.setToolTip(title)
             self.subgoal_input.setPlaceholderText(f"添加到「{task.title}」下…")
             return
-        self.subgoal_add_title.setText("添加子目标")
+        self.subgoal_add_title.setText("添加子任务")
         self.subgoal_add_title.setToolTip("")
-        self.subgoal_input.setPlaceholderText("子目标标题…")
+        self.subgoal_input.setPlaceholderText("子任务标题…")
 
     def _on_subtask_min_changed(self, value: int) -> None:
         self.state.settings["subtask_default_target_minutes"] = max(1, int(value))
         save_state(self.state)
 
     def _subgoal_target_task(self) -> Task | None:
-        """添加子目标所作用的目标：优先当前选中，否则进行中目标。"""
+        """添加子任务所作用的任务：优先当前选中，否则进行中任务。"""
         if self._selected_task_id:
             task = self.manager.get(self._selected_task_id)
             if task is not None and task.status != TaskStatus.COMPLETED:
@@ -1452,7 +1452,7 @@ class GoalTreeArea(QWidget):
         self._request_state_sync()
 
     def _on_add_goal(self) -> None:
-        title, ok = QInputDialog.getText(self, "新建目标", "目标标题：")
+        title, ok = QInputDialog.getText(self, "新建任务", "任务标题：")
         if not ok:
             return
         title = title.strip()

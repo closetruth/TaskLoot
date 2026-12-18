@@ -13,12 +13,12 @@ from src.branding import APP_NAME, APP_NAME_ZH, TRAY_TOOLTIP, window_title
 class BrandingTests(unittest.TestCase):
     def test_names(self):
         self.assertEqual(APP_NAME, "AimLoot")
-        self.assertEqual(APP_NAME_ZH, "目标奖励管理工具")
-        self.assertEqual(TRAY_TOOLTIP, "AimLoot - 目标奖励管理工具")
+        self.assertEqual(APP_NAME_ZH, "任务奖励管理工具")
+        self.assertEqual(TRAY_TOOLTIP, "AimLoot - 任务奖励管理工具")
 
     def test_window_title(self):
         self.assertEqual(window_title(), "AimLoot")
-        self.assertEqual(window_title("目标管理"), "目标管理 - AimLoot")
+        self.assertEqual(window_title("任务管理"), "任务管理 - AimLoot")
 
 
 if __name__ == "__main__":

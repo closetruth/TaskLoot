@@ -20,6 +20,7 @@ from src.runtime_intervals import (
     load_log,
     local_week_start,
     save_log,
+    seconds_for_day,
     seconds_from_slices,
     slices_for_week,
     top_level_titles_from_slices,
@@ -248,6 +249,35 @@ class WeekSliceTests(unittest.TestCase):
         self.assertEqual(len(parts), 1)
         self.assertAlmostEqual(parts[0].t0, 9.0, places=5)
         self.assertAlmostEqual(parts[0].t1, 10.0, places=5)
+
+    def test_seconds_for_day_splits_midnight_and_filters_tasks(self):
+        log = RuntimeIntervalLog()
+        # A: 23:50 -> next day 00:10 (20 min total, 10 min each day)
+        log.tick(recording=True, task_id="A", title="甲", now=_local(2026, 12, 17, 23, 50))
+        log.tick(recording=True, task_id="A", title="甲", now=_local(2026, 12, 18, 0, 0))
+        log.tick(recording=False, task_id=None, now=_local(2026, 12, 18, 0, 10))
+        # B: next day 01:00 -> 01:10
+        log.tick(recording=True, task_id="B", title="乙", now=_local(2026, 12, 18, 1, 0))
+        log.tick(recording=False, task_id=None, now=_local(2026, 12, 18, 1, 10))
+        now = _local(2026, 12, 18, 12, 0)
+        self.assertAlmostEqual(
+            seconds_for_day(log, "2026-12-17", now), 600.0, places=3
+        )
+        self.assertAlmostEqual(
+            seconds_for_day(log, "2026-12-18", now), 1200.0, places=3
+        )
+        self.assertAlmostEqual(
+            seconds_for_day(log, "2026-12-18", now, task_ids={"A"}), 600.0, places=3
+        )
+
+    def test_seconds_for_day_includes_open_interval_to_now(self):
+        log = RuntimeIntervalLog()
+        start = _local(2026, 12, 18, 9, 0)
+        log.tick(recording=True, task_id="T", title="顶", now=start)
+        now = _local(2026, 12, 18, 9, 30)
+        self.assertAlmostEqual(
+            seconds_for_day(log, "2026-12-18", now), 1800.0, places=3
+        )
 
     def test_identity_color_stable_by_top_level(self):
         a = identity_color("T", "A")

@@ -1,4 +1,4 @@
-"""目标树共用函数：标题解析、签名、未领奖判断。"""
+"""任务树共用函数：标题解析、签名、未领奖判断。"""
 from __future__ import annotations
 
 import os

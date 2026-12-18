@@ -1,6 +1,6 @@
-"""离屏 UI 回归测试：点击目标树行不得改变悬浮窗尺寸。
+"""离屏 UI 回归测试：点击任务树行不得改变悬浮窗尺寸。
 
-历史 bug：点击目标树查看区域会把整个悬浮窗顶高（详情面板换行文本 +
+历史 bug：点击任务树查看区域会把整个悬浮窗顶高（详情面板换行文本 +
 按钮组切换改变布局最小高度）。此测试在 offscreen 平台跑真实点击链路，
 不需要真实窗口。
 """
@@ -51,7 +51,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         widget = FloatingWidget(state, manager)
         task = manager.create("学习 Qt 小部件布局与渲染管线性能优化")
         manager.add_subtask(task.id, "阅读 PySide6 官方文档布局章节并做笔记", target_minutes=30)
-        manager.add_subtask(task.id, "重构目标树区域并修复窗口变高的问题", target_minutes=45)
+        manager.add_subtask(task.id, "重构任务树区域并修复窗口变高的问题", target_minutes=45)
         manager.create("健身")
         manager.create("读书笔记整理与知识体系构建复盘总结")
         for t in state.tasks:
@@ -80,6 +80,14 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         _app.processEvents()
         self.assertEqual(widget.height(), h_after_show, "show 后窗口高度不得变化")
 
+    def test_global_summary_shows_today_stats_only(self):
+        widget = self.widget
+        text = widget.global_summary.text()
+        self.assertIn("今日完成", text)
+        self.assertIn("今日运行", text)
+        self.assertNotIn("总操作", text)
+        self.assertNotIn("近1分", text)
+
     def test_click_tree_rows_does_not_resize_window(self):
         widget = self.widget
         tree = widget.goal_tree
@@ -87,9 +95,9 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         self.assertLessEqual(
             widget.minimumSizeHint().height(),
             600,
-            "窗口最小高度超过 600：布局会把窗口顶高（点击目标树回归）",
+            "窗口最小高度超过 600：布局会把窗口顶高（点击任务树回归）",
         )
-        self.assertGreater(len(tree._tree_row_widgets), 0, "测试前提：应有子目标行")
+        self.assertGreater(len(tree._tree_row_widgets), 0, "测试前提：应有子任务行")
 
         # 点击行 + 根行往返多次（完整走选择/详情面板重建链路）
         rows = list(tree._tree_row_widgets.values())
@@ -113,7 +121,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         )
 
     def test_expand_goal_does_not_hide_tree(self):
-        """回归：折叠后再点展开，根目标不得被裁成看不见。"""
+        """回归：折叠后再点展开，根任务不得被裁成看不见。"""
         widget = self.widget
         tree = widget.goal_tree
         tree._expanded_goal_ids.clear()
@@ -121,10 +129,10 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         _app.processEvents()
         _app.processEvents()
         roots_before = len(tree._goal_root_rows)
-        self.assertGreater(roots_before, 0, "折叠后仍应有顶层目标")
+        self.assertGreater(roots_before, 0, "折叠后仍应有顶层任务")
         self.assertTrue(
             any(row.isVisible() for row in tree._goal_root_rows.values()),
-            "折叠后顶层目标应可见",
+            "折叠后顶层任务应可见",
         )
         folds = [
             btn
@@ -143,7 +151,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         )
         self.assertTrue(
             any(row.isVisible() for row in tree._goal_root_rows.values()),
-            "展开后顶层目标应仍可见",
+            "展开后顶层任务应仍可见",
         )
 
     def test_refresh_stats_does_not_rebuild_tree(self):
@@ -151,7 +159,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         widget = self.widget
         tree = widget.goal_tree
         before = {key: id(row) for key, row in tree._tree_row_widgets.items()}
-        self.assertTrue(before, "测试前提：应有子目标行")
+        self.assertTrue(before, "测试前提：应有子任务行")
         widget.note_operation()
         widget.refresh_stats()
         _app.processEvents()
@@ -175,7 +183,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         self.assertEqual(btn_ids, after_btns, "轻量刷新不得拆掉详情按钮")
 
     def test_drag_then_tree_still_clickable(self):
-        """回归：系统拖动结束后目标树仍应能点。"""
+        """回归：系统拖动结束后任务树仍应能点。"""
         from PySide6.QtCore import QPoint
 
         widget = self.widget
@@ -194,21 +202,21 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         _app.processEvents()
         self.assertTrue(
             bool(widget.goal_tree._selected_task_id),
-            "拖窗后点击目标树应能选中",
+            "拖窗后点击任务树应能选中",
         )
 
 
 class TreeScrollAnchorTest(unittest.TestCase):
-    """回归：折叠/展开目标不得让树滚动位置跳变（被点行停在原视口位置）。"""
+    """回归：折叠/展开任务不得让树滚动位置跳变（被点行停在原视口位置）。"""
 
     def _make_scrollable_widget(self) -> FloatingWidget:
-        """造一棵内容高过视口的树：多个目标 + 每个都带几个子目标。"""
+        """造一棵内容高过视口的树：多个任务 + 每个都带几个子任务。"""
         state, manager, _tmp = _make_manager(self)
         widget = FloatingWidget(state, manager)
         for i in range(6):
-            task = manager.create(f"目标 {i}")
+            task = manager.create(f"任务 {i}")
             for j in range(6):
-                manager.add_subtask(task.id, f"子目标 {i}-{j}", target_minutes=30)
+                manager.add_subtask(task.id, f"子任务 {i}-{j}", target_minutes=30)
         widget.show()
         _app.processEvents()
         _app.processEvents()
@@ -230,7 +238,7 @@ class TreeScrollAnchorTest(unittest.TestCase):
         """展开时若树仍可滚动，锚点行必须精确停在原视口位置。"""
         widget = self._make_scrollable_widget()
         tree = widget.goal_tree
-        # 只展开部分目标：保证折叠一行后内容仍高于视口（有滚动空间）
+        # 只展开部分任务：保证折叠一行后内容仍高于视口（有滚动空间）
         tasks = list(widget.state.tasks)
         for t in tasks[: len(tasks) - 1]:
             tree._expanded_goal_ids.add(t.id)
@@ -242,7 +250,7 @@ class TreeScrollAnchorTest(unittest.TestCase):
         vbar.setValue(vbar.maximum() // 2)
         _app.processEvents()
 
-        anchor_id = tasks[-1].id  # 最后一个（折叠态）目标行
+        anchor_id = tasks[-1].id  # 最后一个（折叠态）任务行
         before_y = self._anchor_position(tree, anchor_id)
         tree._on_goal_toggle_fold(anchor_id)  # 展开（全树重建）
         self._settle()
@@ -323,7 +331,7 @@ class TreeScrollAnchorTest(unittest.TestCase):
         )
 
     def test_subtask_group_fold_does_not_jump_scroll(self):
-        """子目标分组折叠同样保持视口稳定。"""
+        """子任务分组折叠同样保持视口稳定。"""
         widget = self._make_scrollable_widget()
         tree = widget.goal_tree
         for t in widget.state.tasks:
@@ -338,7 +346,7 @@ class TreeScrollAnchorTest(unittest.TestCase):
 
         anchor_id = list(tree._goal_root_rows)[-1]
         before_y = self._anchor_position(tree, anchor_id)
-        # 折叠最后一个目标的第一个子目标（它下面还有子行 → 内容收缩）
+        # 折叠最后一个任务的第一个子任务（它下面还有子行 → 内容收缩）
         task = next(t for t in widget.state.tasks if t.id == anchor_id)
         if task.subtasks and task.subtasks[0].children:
             sub_id = task.subtasks[0].id
@@ -352,7 +360,7 @@ class TreeScrollAnchorTest(unittest.TestCase):
         self.assertLessEqual(
             abs(after_y - before_y),
             24,
-            f"子目标折叠后锚点行视口位置偏移过大：{before_y} → {after_y}",
+            f"子任务折叠后锚点行视口位置偏移过大：{before_y} → {after_y}",
         )
 
 

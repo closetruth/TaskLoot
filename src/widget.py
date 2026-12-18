@@ -1,12 +1,13 @@
 """主悬浮小部件：常驻桌面，显示操作数 / 奖励 / 开奖进度。
 
-目标树区域已拆到 ui.goal_area.GoalTreeArea；本文件负责窗口框架、
+任务树区域已拆到 ui.goal_area.GoalTreeArea；本文件负责窗口框架、
 顶栏拖动、全局区、右键菜单与开奖 UI。
 """
 from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
 from typing import Optional
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer, Signal
@@ -24,9 +25,10 @@ from PySide6.QtWidgets import (
 
 from .branding import APP_NAME
 from .currency_display import CurrencyDisplay
-from .models import AppState, Reward
+from .models import AppState, Reward, TaskStatus
 from .op_tracker import OpRateTracker
 from .reward_system import roll_progress
+from .runtime_intervals import seconds_for_day
 from .storage import save_state
 from .task_manager import TaskManager
 from .ui.goal_area import GoalTreeArea
@@ -41,8 +43,8 @@ from .ui.roll_bar import (
 )
 from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
 from .text import (
-    format_ops_summary_html,
     format_roll_history_lines_html,
+    format_today_summary_html,
 )
 from .ui.qss import WIDGET_STYLESHEET
 from .ui.window_drag import DragHandleBar, SystemMoveFilter
@@ -192,9 +194,11 @@ class FloatingWidget(QWidget):
         self._currency_timer = QTimer(self)
         self._currency_timer.setInterval(50)
         self._currency_timer.timeout.connect(self._tick_currency_display)
+        self._today_runtime_sec: float = 0.0
 
         self._build_ui()
         # 控件默认是 0/10；立刻用存档进度画一次，否则要等第一次按键才刷新
+        self._refresh_today_runtime()
         self._paint_global_stats()
         self._paint_roll_history()
         self._update_roll_bar()
@@ -257,10 +261,6 @@ class FloatingWidget(QWidget):
         summary_row = QHBoxLayout()
         summary_row.setContentsMargins(0, 0, 0, 0)
         summary_row.setSpacing(6)
-        self.global_summary = QLabel("")
-        self.global_summary.setObjectName("GlobalSummary")
-        self.global_summary.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        self.global_summary.setTextFormat(Qt.RichText)
         gold_cap = QLabel("金币")
         gold_cap.setObjectName("GlobalCap")
         gold_cap.setStyleSheet("color: #f5c842; font-weight: 500;")
@@ -269,12 +269,18 @@ class FloatingWidget(QWidget):
         diam_cap.setObjectName("GlobalCap")
         diam_cap.setStyleSheet("color: #5ec8f2; font-weight: 500;")
         self.diamond_reel = RollingAmount("#5ec8f2")
-        summary_row.addWidget(self.global_summary, 1)
+        summary_row.addStretch(1)
         summary_row.addWidget(gold_cap)
         summary_row.addWidget(self.gold_reel)
         summary_row.addWidget(diam_cap)
         summary_row.addWidget(self.diamond_reel)
         global_lay.addLayout(summary_row)
+
+        self.global_summary = QLabel("")
+        self.global_summary.setObjectName("GlobalSummary")
+        self.global_summary.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        self.global_summary.setTextFormat(Qt.RichText)
+        global_lay.addWidget(self.global_summary)
 
         bar_row = QVBoxLayout()
         bar_row.setSpacing(3)
@@ -310,7 +316,7 @@ class FloatingWidget(QWidget):
         divider.setObjectName("Divider")
         v.addWidget(divider)
 
-        # --- 目标树区域（独立类） ---
+        # --- 任务树区域（独立类） ---
         self.goal_tree = GoalTreeArea(self.state, self.manager, parent=root)
         self.goal_tree.subtask_claimed.connect(self.subtask_claimed)
         self.goal_tree.goal_completed.connect(self.goal_completed)
@@ -320,7 +326,7 @@ class FloatingWidget(QWidget):
         # 按钮
         btns = QHBoxLayout()
         btns.setSpacing(6)
-        self.task_btn = QPushButton("目标管理")
+        self.task_btn = QPushButton("任务管理")
         self.task_btn.setCursor(Qt.PointingHandCursor)
         self.task_btn.clicked.connect(self.request_task_dialog)
         self.inv_btn = QPushButton("奖励背包")
@@ -425,14 +431,44 @@ class FloatingWidget(QWidget):
         save_state(self.state)
         logger.info("音效: %s", checked)
 
-    def _paint_ops_and_reels(self, ops_1min: int) -> None:
+    def _today_completed_tasks(self) -> list:
+        today = datetime.now().date()
+        out = []
+        for task in self.state.tasks:
+            if task.status != TaskStatus.COMPLETED or task.completed_at is None:
+                continue
+            if datetime.fromtimestamp(task.completed_at).date() == today:
+                out.append(task)
+        out.sort(key=lambda t: float(t.completed_at or 0.0))
+        return out
+
+    def _refresh_today_runtime(self) -> None:
+        day = datetime.now().strftime("%Y-%m-%d")
+        task_ids = {t.id for t in self.state.tasks}
+        self._today_runtime_sec = seconds_for_day(
+            self.manager.runtime_log,
+            day,
+            time.time(),
+            task_ids=task_ids,
+        )
+
+    def _paint_ops_and_reels(self) -> None:
+        completed = self._today_completed_tasks()
         set_label_html(
             self.global_summary,
-            format_ops_summary_html(
-                self.state.total_operations,
-                ops_1min=ops_1min,
-            ),
+            format_today_summary_html(len(completed), self._today_runtime_sec),
         )
+        if completed:
+            lines = ["今日完成的任务："]
+            for task in completed:
+                when = time.strftime(
+                    "%H:%M",
+                    time.localtime(float(task.completed_at or 0.0)),
+                )
+                lines.append(f"- {task.title}（{when}）")
+            self.global_summary.setToolTip("\n".join(lines))
+        else:
+            self.global_summary.setToolTip("今日还没有完成的任务")
         self._paint_currency_reels()
 
     def _paint_currency_reels(self) -> None:
@@ -449,7 +485,7 @@ class FloatingWidget(QWidget):
         self.goal_tree.kick_detail_currency()
         if not hasattr(self, "global_summary"):
             return
-        self._paint_ops_and_reels(self._op_tracker.count_recent())
+        self._paint_ops_and_reels()
         self._ensure_currency_timer()
 
     def _currency_targets(self) -> tuple[float, float]:
@@ -495,7 +531,7 @@ class FloatingWidget(QWidget):
 
     def _paint_global_stats(self) -> None:
         self._sync_currency_lanes()
-        self._paint_ops_and_reels(self._op_tracker.count_recent())
+        self._paint_ops_and_reels()
         self._ensure_currency_timer()
         self._refresh_inv_badge()
 
@@ -528,7 +564,7 @@ class FloatingWidget(QWidget):
         )
 
     def _running_goal_units(self) -> Optional[int]:
-        """正在运行的目标：1 秒 = 1，约 10 次操作 = 1。无 ACTIVE 时返回 None。"""
+        """正在运行的任务：1 秒 = 1，约 10 次操作 = 1。无 ACTIVE 时返回 None。"""
         active = self.state.active_task()
         if active is None:
             return None
@@ -540,7 +576,7 @@ class FloatingWidget(QWidget):
         return int(active.active_seconds) + int(active.operations) // 10
 
     def _ease_goal_key(self) -> Optional[str]:
-        """当前计入缓动条的任务/叶子，用于切目标时只加增量。"""
+        """当前计入缓动条的任务/叶子，用于切任务时只加增量。"""
         active = self.state.active_task()
         if active is None:
             return None
@@ -675,7 +711,7 @@ class FloatingWidget(QWidget):
         QTimer.singleShot(900, _off)
 
     def refresh_stats(self, *, roll_changed: bool = False, reward: Optional[Reward] = None) -> None:
-        """按键后的轻量刷新：只改数字，不重建目标树。"""
+        """按键后的轻量刷新：只改数字，不重建任务树。"""
         self._paint_global_stats()
         self._update_roll_bar()
 
@@ -701,6 +737,7 @@ class FloatingWidget(QWidget):
             self._refreshing = False
 
     def _refresh(self) -> None:
+        self._refresh_today_runtime()
         self._paint_global_stats()
         self._update_roll_bar()
         self._paint_roll_history()
@@ -740,6 +777,7 @@ class FloatingWidget(QWidget):
     def _refresh_runtime(self) -> None:
         """仅刷新与时间相关的字段，避免整窗口频繁重绘。"""
         self.manager.tick_active_time()
+        self._refresh_today_runtime()
         if self.is_user_moving():
             return
         if QGuiApplication.mouseButtons() != Qt.MouseButton.NoButton:

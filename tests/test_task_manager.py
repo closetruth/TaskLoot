@@ -42,7 +42,7 @@ class TaskManagerFlowTests(unittest.TestCase):
         self.assertEqual(t1.status.value, "paused")
 
     def test_flat_ops_move_to_legacy_on_first_subtask(self):
-        """首次加子目标时，扁平目标上的进度必须迁入（原进度）子叶子。"""
+        """首次加子任务时，扁平任务上的进度必须迁入（原进度）子叶子。"""
         state, m = _make(self)
         t = m.create("甲")
         for _ in range(5):
@@ -63,7 +63,7 @@ class TaskManagerFlowTests(unittest.TestCase):
         m.record_operation(Reward())  # 空奖励只记操作，不进 pending
         self.assertEqual(a.operations, 2)
         self.assertEqual(b.operations, 0)
-        self.assertEqual(t.operations, 0, "文件夹模式下父目标不直接记账")
+        self.assertEqual(t.operations, 0, "文件夹模式下父任务不直接记账")
         self.assertEqual(a.pending_summary().gold, 1.0)
         self.assertEqual(state.since_roll.gold, 1.0)
 
@@ -198,18 +198,18 @@ class TaskManagerFlowTests(unittest.TestCase):
         group = m.add_subtask(t.id, "组", target_minutes=1)
         a = m.add_subtask(t.id, "A", target_minutes=1, parent_subtask_id=group.id)
         b = m.add_subtask(t.id, "B", target_minutes=1, parent_subtask_id=group.id)
-        self.assertIsNone(m.complete_subtask_group(t.id, group.id), "子目标未完成不可完成父目标")
+        self.assertIsNone(m.complete_subtask_group(t.id, group.id), "子任务未完成不可完成父任务")
         self.assertFalse(group.done)
 
         a.active_seconds = a.target_seconds
         m.complete_and_claim_subtask(t.id, a.id)
-        self.assertIsNone(m.complete_subtask_group(t.id, group.id), "仍有子目标未完成")
+        self.assertIsNone(m.complete_subtask_group(t.id, group.id), "仍有子任务未完成")
         b.active_seconds = b.target_seconds
         m.complete_and_claim_subtask(t.id, b.id)
         self.assertEqual(m.completion_requirements(t.id, group.id), (0, 0))
 
         reward = m.complete_subtask_group(t.id, group.id)
-        self.assertIsNotNone(reward, "全部完成且已领取应可直接完成父目标")
+        self.assertIsNotNone(reward, "全部完成且已领取应可直接完成父任务")
         self.assertTrue(reward.is_empty())
         self.assertTrue(group.done)
         self.assertTrue(group.rewards_claimed)

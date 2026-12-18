@@ -131,7 +131,7 @@ class _SfxInjection(unittest.TestCase):
 
 def _make_dialog(base: Reward | None = None, result=None, rng=None) -> SlotMachineDialog:
     dlg = SlotMachineDialog(
-        base or Reward(), task_title="测试目标", result=result, rng=rng
+        base or Reward(), task_title="测试任务", result=result, rng=rng
     )
     dlg.show()
     _app.processEvents()
@@ -812,7 +812,7 @@ class SlotMachineDialogTests(_SfxInjection):
         _app.processEvents()
 
     def test_subtask_claim_opens_slot_and_prizes_land(self):
-        """集成回归：子目标「完成并领取」也弹老虎机，产出入账。"""
+        """集成回归：子任务「完成并领取」也弹老虎机，产出入账。"""
         import tempfile
         from pathlib import Path
         from unittest import mock
@@ -856,7 +856,7 @@ class SlotMachineDialogTests(_SfxInjection):
                 stub, "阅读文档", Reward(gold=2.0, diamond=0.5)
             )
         self.assertEqual(len(captured), 1)
-        self.assertIn("子目标完成", captured[0]._task_title)
+        self.assertIn("子任务完成", captured[0]._task_title)
         self.assertEqual(stub.notified, ["阅读文档"])
         before_gold = state.inventory.gold
         captured[0].prize_decided.emit(SlotPrizes(reward=Reward(gold=1.5)))

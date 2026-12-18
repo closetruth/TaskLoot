@@ -62,7 +62,7 @@ class TaskManager:
     ) -> Optional[Tuple[int, int]]:
         """返回 (未完成叶子数, 未领取奖励数)。
 
-        subtask_id 为 None 时统计整个目标，否则统计该子目标及其整棵子树。
+        subtask_id 为 None 时统计整个任务，否则统计该子任务及其整棵子树。
         未领取奖励按节点计数：已完成未领取的叶子，或仍挂有 pending 的节点。
         """
         t = self.get(task_id)
@@ -97,7 +97,7 @@ class TaskManager:
         task.current_subtask_id = None
         self.sync_subtask_expand_to_focus(task)
 
-    # ----- 子目标展开（UI 状态，不持久化） -----
+    # ----- 子任务展开（UI 状态，不持久化） -----
     def subtask_container_ancestor_ids(
         self,
         task: Task,
@@ -207,10 +207,10 @@ class TaskManager:
         *,
         only_claimable: bool = False,
     ) -> bool:
-        """将子目标 pending 结算进背包（完成固定奖仅 done 时加）。
+        """将子任务 pending 结算进背包（完成固定奖仅 done 时加）。
 
-        only_claimable=True 时，只结算已完成且未领取的子目标，
-        避免把进行中子目标的 pending 提前静默进背包。
+        only_claimable=True 时，只结算已完成且未领取的子任务，
+        避免把进行中子任务的 pending 提前静默进背包。
         """
         bonus = self._completion_bonus()
         changed = False
@@ -257,7 +257,7 @@ class TaskManager:
                     }
                 )
                 logger.info(
-                    "修复: 子目标「%s」未完成却已领取，已恢复为可完成 (task=%s)",
+                    "修复: 子任务「%s」未完成却已领取，已恢复为可完成 (task=%s)",
                     sub.title,
                     t.title,
                 )
@@ -276,7 +276,7 @@ class TaskManager:
                 sub.pending_rewards.clear()
                 changed = True
                 logger.info(
-                    "启动恢复: 结算已领取子目标「%s」的残留 pending gold=%.1f diamond=%.1f",
+                    "启动恢复: 结算已领取子任务「%s」的残留 pending gold=%.1f diamond=%.1f",
                     sub.title,
                     total.gold,
                     total.diamond,
@@ -284,18 +284,18 @@ class TaskManager:
         return changed
 
     def recover_stuck_subtask_rewards(self) -> bool:
-        """启动时修复：误标已领取、残留 pending，以及已完成未领取的子目标。"""
+        """启动时修复：误标已领取、残留 pending，以及已完成未领取的子任务。"""
         changed = self._repair_premature_claimed_leaves()
         if self._flush_claimed_leftover_pending():
             changed = True
         for t in self.state.tasks:
             if t.status == TaskStatus.COMPLETED:
                 if self._settle_subtask_rewards(t, only_claimable=False):
-                    logger.info("启动恢复: 结算已完成目标「%s」的残留子任务奖励", t.title)
+                    logger.info("启动恢复: 结算已完成任务「%s」的残留子任务奖励", t.title)
                     changed = True
                 continue
             if self._settle_subtask_rewards(t, only_claimable=True):
-                logger.info("启动恢复: 结算目标「%s」的可领取子任务奖励", t.title)
+                logger.info("启动恢复: 结算任务「%s」的可领取子任务奖励", t.title)
                 changed = True
         return changed
 
@@ -324,7 +324,7 @@ class TaskManager:
 
     # ----- 变更 -----
     def create(self, title: str, note: str = "") -> Task:
-        title = (title or "").strip() or "未命名目标"
+        title = (title or "").strip() or "未命名任务"
         has_active = self.state.active_task() is not None
         status = TaskStatus.PAUSED if has_active else TaskStatus.ACTIVE
         task = Task(title=title, note=note, status=status)
@@ -333,7 +333,7 @@ class TaskManager:
             self._sync_current_subtask(task)
         else:
             self._subtask_expanded[task.id] = set()
-        logger.info("创建目标「%s」(id=%s, status=%s)", title, task.id, status.value)
+        logger.info("创建任务「%s」(id=%s, status=%s)", title, task.id, status.value)
         return task
 
     def pause(self, task_id: str) -> Optional[Task]:
@@ -341,7 +341,7 @@ class TaskManager:
         if not t or t.status != TaskStatus.ACTIVE:
             return t
         t.status = TaskStatus.PAUSED
-        logger.info("暂停目标「%s」(id=%s)", t.title, task_id)
+        logger.info("暂停任务「%s」(id=%s)", t.title, task_id)
         return t
 
     def resume(self, task_id: str) -> Optional[Task]:
@@ -355,7 +355,7 @@ class TaskManager:
         t.status = TaskStatus.ACTIVE
         self._sync_current_subtask(t)
         self.sync_subtask_expand_to_focus(t)
-        logger.info("恢复目标「%s」(id=%s)", t.title, task_id)
+        logger.info("恢复任务「%s」(id=%s)", t.title, task_id)
         return t
 
     def complete(self, task_id: str) -> Optional[Reward]:
@@ -396,7 +396,7 @@ class TaskManager:
         before = len(self.state.tasks)
         self.state.tasks = [t for t in self.state.tasks if t.id != task_id]
         if len(self.state.tasks) != before:
-            logger.info("删除目标「%s」(id=%s)", t.title if t else "?", task_id)
+            logger.info("删除任务「%s」(id=%s)", t.title if t else "?", task_id)
             return True
         return False
 
@@ -435,7 +435,7 @@ class TaskManager:
             if t.status == TaskStatus.ACTIVE and t.current_subtask_id is None:
                 self._sync_current_subtask(t)
         logger.info(
-            "添加子目标「%s」(task_id=%s, parent=%s, target=%dmin)",
+            "添加子任务「%s」(task_id=%s, parent=%s, target=%dmin)",
             title,
             task_id,
             parent_subtask_id or "-",
@@ -444,7 +444,7 @@ class TaskManager:
         return sub
 
     def confirm_manual_complete_subtask(self, task_id: str, subtask_id: str) -> bool:
-        """手动确认完成：仅 mark done，不领取；须子目标时长达标。"""
+        """手动确认完成：仅 mark done，不领取；须子任务时长达标。"""
         t = self.get(task_id)
         if not t or t.status == TaskStatus.COMPLETED:
             return False
@@ -454,7 +454,7 @@ class TaskManager:
         if not t.can_complete_sub(sub):
             return False
         self._mark_subtask_done(t, sub)
-        logger.info("手动完成子目标「%s」(task_id=%s)", sub.title, task_id)
+        logger.info("手动完成子任务「%s」(task_id=%s)", sub.title, task_id)
         return True
 
     def subtask_time_met(self, task_id: str, subtask_id: str) -> bool:
@@ -487,7 +487,7 @@ class TaskManager:
             self.state.inventory.add(total)
             sub.pending_rewards.clear()
             # 未完成时只领 pending，不打 claimed，之后仍可完成并领完成奖
-        logger.info("领取子目标「%s」(task_id=%s) gold=%.1f diamond=%.1f",
+        logger.info("领取子任务「%s」(task_id=%s) gold=%.1f diamond=%.1f",
                     sub.title, task_id, total.gold, total.diamond)
         return total
 
@@ -523,7 +523,7 @@ class TaskManager:
         self._subtask_expanded.setdefault(task_id, set()).add(subtask_id)
         self.sync_subtask_expand_to_focus(t)
         logger.info(
-            "分解子目标「%s」→ %s + %d 个新子项 (task_id=%s)",
+            "分解子任务「%s」→ %s + %d 个新子项 (task_id=%s)",
             sub.title,
             "legacy" if legacy is not None else "无 legacy",
             len(titles),
@@ -532,7 +532,7 @@ class TaskManager:
         return True
 
     def start_subtask(self, task_id: str, subtask_id: str) -> bool:
-        """恢复已暂停目标（如需）并聚焦叶子子目标。"""
+        """恢复已暂停任务（如需）并聚焦叶子子任务。"""
         t = self.get(task_id)
         if not t or t.status == TaskStatus.COMPLETED:
             return False
@@ -543,7 +543,7 @@ class TaskManager:
         return self.focus_subtask(task_id, subtask_id)
 
     def focus_subtask(self, task_id: str, subtask_id: str) -> bool:
-        """将叶子子目标设为 current（开始累计 ops/时长/奖励）。"""
+        """将叶子子任务设为 current（开始累计 ops/时长/奖励）。"""
         t = self.get(task_id)
         if not t or t.status != TaskStatus.ACTIVE:
             return False
@@ -552,17 +552,17 @@ class TaskManager:
             return False
         t.current_subtask_id = subtask_id
         self.sync_subtask_expand_to_focus(t)
-        logger.debug("聚焦子目标「%s」(task_id=%s)", sub.title, task_id)
+        logger.debug("聚焦子任务「%s」(task_id=%s)", sub.title, task_id)
         return True
 
     def pause_subtask_focus(self, task_id: str) -> bool:
-        """取消子目标聚焦（暂停子目标累计）。"""
+        """取消子任务聚焦（暂停子任务累计）。"""
         t = self.get(task_id)
         if not t or t.status != TaskStatus.ACTIVE:
             return False
         if t.current_subtask_id is None:
             return False
-        logger.debug("暂停子目标聚焦 (task_id=%s)", task_id)
+        logger.debug("暂停子任务聚焦 (task_id=%s)", task_id)
         t.current_subtask_id = None
         self.sync_subtask_expand_to_focus(t)
         return True
@@ -644,7 +644,7 @@ class TaskManager:
             t.current_subtask_id = None
             self._sync_current_subtask(t)
         logger.info(
-            "完成父目标「%s」(task_id=%s) 结算 gold=%.1f diamond=%.1f",
+            "完成父任务「%s」(task_id=%s) 结算 gold=%.1f diamond=%.1f",
             root.title,
             task_id,
             settled.gold,
@@ -662,7 +662,7 @@ class TaskManager:
         if not self._remove_subtask(t, subtask_id):
             return False
         self._prune_subtask_expanded(t, subtask_id)
-        logger.info("删除子目标「%s」(task_id=%s)", sub.title, task_id)
+        logger.info("删除子任务「%s」(task_id=%s)", sub.title, task_id)
         self._sync_current_subtask(t)
         return True
 
@@ -713,7 +713,7 @@ class TaskManager:
         self.persist_runtime_log()
 
     def tick_active_time(self) -> bool:
-        """每秒调用：累加聚焦叶子或扁平目标时长（关屏 / 空闲不计）。"""
+        """每秒调用：累加聚焦叶子或扁平任务时长（关屏 / 空闲不计）。"""
         counting = self.power_monitor.should_count_time() and not self._is_idle()
         seconds = self._active_time.tick(counting_enabled=counting)
         rec, task_id, title, leaf_id, leaf_title = self._recording_identity(counting)
@@ -754,7 +754,7 @@ class TaskManager:
 
     # ----- 操作数与奖励 -----
     def will_count_operation(self) -> bool:
-        """这次键鼠操作会记入活跃目标（扁平目标或聚焦中的未完成叶子）。"""
+        """这次键鼠操作会记入活跃任务（扁平任务或聚焦中的未完成叶子）。"""
         active = self.state.active_task()
         if active is None:
             return False
@@ -763,7 +763,7 @@ class TaskManager:
         return True
 
     def record_operation(self, reward: Optional[Reward]) -> Optional[Reward]:
-        """处理一次操作：仅记入聚焦叶子或无子树时的目标本身。
+        """处理一次操作：仅记入聚焦叶子或无子树时的任务本身。
 
         返回实际记入的奖励；未记入时返回 None。
         """

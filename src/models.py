@@ -46,7 +46,7 @@ LEGACY_TITLE_SUFFIX = "（原进度）"
 
 @dataclass
 class Subtask:
-    """目标下的子项（可嵌套）：叶子时长达标后点完成，奖励同时进背包。"""
+    """任务下的子项（可嵌套）：叶子时长达标后点完成，奖励同时进背包。"""
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
     title: str = ""
     target_seconds: float = 600.0
@@ -264,7 +264,7 @@ class Task:
                 yield sub
 
     def flatten_subtasks(self) -> List[Tuple[int, Subtask]]:
-        """先序遍历，返回 (深度, 子目标)。"""
+        """先序遍历，返回 (深度, 子任务)。"""
         flat: List[Tuple[int, Subtask]] = []
 
         def walk(nodes: List[Subtask], depth: int) -> None:
@@ -276,7 +276,7 @@ class Task:
         return flat
 
     def subtask_path_ids(self, subtask_id: str) -> List[str]:
-        """从根到目标的 id 链（含目标自身）。"""
+        """从根到任务的 id 链（含任务自身）。"""
         path: List[str] = []
 
         def walk(nodes: List[Subtask]) -> bool:
@@ -304,7 +304,7 @@ class Task:
         self,
         expanded_ids: set[str],
     ) -> Iterator[Tuple[int, Subtask]]:
-        """按展开状态遍历可见子目标（顶层始终可见）。"""
+        """按展开状态遍历可见子任务（顶层始终可见）。"""
 
         def walk(nodes: List[Subtask], depth: int) -> Iterator[Tuple[int, Subtask]]:
             for node in sorted(
@@ -334,7 +334,7 @@ class Task:
         return []
 
     def subtask_progress(self) -> tuple[int, int]:
-        """返回叶子子目标的 (已完成数, 总数)。"""
+        """返回叶子子任务的 (已完成数, 总数)。"""
         leaves = list(self.iter_leaves())
         total = len(leaves)
         done = sum(1 for s in leaves if s.done)
@@ -345,7 +345,7 @@ class Task:
         return self.rollup_earned()
 
     def current_subtask(self) -> Optional[Subtask]:
-        """当前聚焦的叶子子目标（仅 current_subtask_id 指向的未完成叶子）。"""
+        """当前聚焦的叶子子任务（仅 current_subtask_id 指向的未完成叶子）。"""
         if not self.current_subtask_id:
             return None
         sub = self.find_subtask(self.current_subtask_id)
@@ -881,33 +881,33 @@ def validate_state_invariants(state: AppState) -> Optional[str]:
     task_ids: set[str] = set()
     for t in state.tasks:
         if not t.id:
-            return "存在空目标 id"
+            return "存在空任务 id"
         if t.id in task_ids:
-            return f"目标 id 重复: {t.id}"
+            return f"任务 id 重复: {t.id}"
         task_ids.add(t.id)
 
         if t.status == TaskStatus.ACTIVE:
             active_count += 1
         if t.operations < 0:
-            return f"目标「{t.title}」operations 为负"
+            return f"任务「{t.title}」operations 为负"
         if not math.isfinite(t.active_seconds) or t.active_seconds < 0:
-            return f"目标「{t.title}」active_seconds 非法"
+            return f"任务「{t.title}」active_seconds 非法"
 
         sub_ids: set[str] = set()
 
         def check_subtree(nodes: List[Subtask]) -> Optional[str]:
             for s in nodes:
                 if not s.id:
-                    return "存在空子目标 id"
+                    return "存在空子任务 id"
                 if s.id in sub_ids:
-                    return f"子目标 id 重复: {s.id}"
+                    return f"子任务 id 重复: {s.id}"
                 sub_ids.add(s.id)
                 if s.operations < 0:
-                    return f"子目标「{s.title}」operations 为负"
+                    return f"子任务「{s.title}」operations 为负"
                 if not math.isfinite(s.target_seconds) or s.target_seconds <= 0:
-                    return f"子目标「{s.title}」target_seconds 非法"
+                    return f"子任务「{s.title}」target_seconds 非法"
                 if not math.isfinite(s.active_seconds) or s.active_seconds < 0:
-                    return f"子目标「{s.title}」active_seconds 非法"
+                    return f"子任务「{s.title}」active_seconds 非法"
                 err = check_subtree(s.children)
                 if err:
                     return err
@@ -920,14 +920,14 @@ def validate_state_invariants(state: AppState) -> Optional[str]:
         if t.current_subtask_id is not None:
             sub = t.find_subtask(t.current_subtask_id)
             if sub is None:
-                return f"目标「{t.title}」current_subtask_id 指向不存在的子目标"
+                return f"任务「{t.title}」current_subtask_id 指向不存在的子任务"
             if sub.done:
-                return f"目标「{t.title}」current_subtask_id 指向已完成的子目标"
+                return f"任务「{t.title}」current_subtask_id 指向已完成的子任务"
             if not sub.is_leaf():
-                return f"目标「{t.title}」current_subtask_id 指向非叶子子目标"
+                return f"任务「{t.title}」current_subtask_id 指向非叶子子任务"
 
     if active_count > 1:
-        return f"存在 {active_count} 个进行中目标（最多 1 个）"
+        return f"存在 {active_count} 个进行中任务（最多 1 个）"
 
     sr = state.since_roll
     if not math.isfinite(sr.gold) or sr.gold < 0:

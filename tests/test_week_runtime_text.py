@@ -35,12 +35,12 @@ def _make(test_case: unittest.TestCase):
 class WeekRuntimeTextTests(unittest.TestCase):
     def test_status_leaf_and_flat_and_idle(self):
         state, m = _make(self)
-        self.assertEqual(format_running_status(state), "当前没有运行中的目标")
+        self.assertEqual(format_running_status(state), "当前没有运行中的任务")
         t = m.create("写文档")
         self.assertEqual(format_running_status(state), "正在运行  顶层「写文档」")
         leaf = m.add_subtask(t.id, "第 3 章", target_minutes=10)
         t.current_subtask_id = None
-        self.assertEqual(format_running_status(state), "当前没有运行中的目标")
+        self.assertEqual(format_running_status(state), "当前没有运行中的任务")
         m.focus_subtask(t.id, leaf.id)
         self.assertEqual(
             format_running_status(state),

@@ -30,7 +30,7 @@ def _html_escape(text: str) -> str:
     )
 
 
-# 子目标区：深色底 + 彩色数据（避免一片白）
+# 子任务区：深色底 + 彩色数据（避免一片白）
 _COLOR_OPS = "#6ee7a0"
 _COLOR_OPS_1MIN = "#ff9f6b"
 _COLOR_GOLD = "#f5c842"
@@ -126,6 +126,20 @@ def _crit_formula_plain(
     if spaced:
         return f"{base} × {mult_txt} → +{format_amount(amount)} {label}"
     return f"{base}×{mult_txt}→+{format_amount(amount)}{label}"
+
+
+def format_today_summary_html(completed_count: int, runtime_seconds: float) -> str:
+    """全局区：今日完成任务数 + 今日运行时长（RichText）。"""
+    return (
+        f'<span style="{_font(11)}">'
+        f'<span style="color:{_COLOR_MUTED}">今日完成 </span>'
+        f'<span style="color:{_COLOR_OPS};font-weight:700">{int(completed_count)} 个</span>'
+        f'{_muted_sep()}'
+        f'<span style="color:{_COLOR_MUTED}">今日运行 </span>'
+        f'<span style="color:{_COLOR_OPS};font-weight:700">'
+        f"{_html_escape(format_duration(runtime_seconds))}</span>"
+        "</span>"
+    )
 
 
 def format_ops_summary_html(
@@ -243,7 +257,7 @@ def format_roll_history_lines_html(
 
 
 def format_subgoal_runtime_html(sub: Subtask) -> str:
-    """子目标运行时长（RichText）。"""
+    """子任务运行时长（RichText）。"""
     runtime = format_duration(sub.active_seconds)
     if sub.done:
         return (
@@ -267,7 +281,7 @@ def format_widget_runtime_html(
     *,
     sub_duration: str = "",
 ) -> str:
-    """悬浮窗目标区副行：上次获得 / 目标运行 / 子目标运行。"""
+    """悬浮窗任务区副行：上次获得 / 任务运行 / 子任务运行。"""
     parts: list[str] = []
     since_parts: list[str] = []
     if since_gold:
@@ -292,13 +306,13 @@ def format_widget_runtime_html(
         )
     if duration:
         parts.append(
-            f'<span style="color:{_COLOR_MUTED}">目标运行 </span>'
+            f'<span style="color:{_COLOR_MUTED}">任务运行 </span>'
             f'<span style="color:{_COLOR_TIME};font-weight:700">'
             f"{_html_escape(duration)}</span>"
         )
     if sub_duration:
         parts.append(
-            f'<span style="color:{_COLOR_MUTED}">目标 </span>'
+            f'<span style="color:{_COLOR_MUTED}">子任务 </span>'
             f'<span style="color:{_COLOR_TIME};font-weight:700">'
             f"{_html_escape(sub_duration)}</span>"
         )
@@ -334,7 +348,7 @@ def _format_created_completed_html(
 
 
 def format_subgoals_focus_hint_html(active: Task) -> str:
-    """有未完成叶子子目标但未聚焦时的提示。"""
+    """有未完成叶子子任务但未聚焦时的提示。"""
     if not active.subtasks:
         return ""
     if active.current_subtask() is not None:
@@ -344,7 +358,7 @@ def format_subgoals_focus_hint_html(active: Task) -> str:
         return ""
     return (
         f'<span style="{_font(12)}color:{_COLOR_WARN};font-weight:600">'
-        f"未聚焦目标，奖励暂停累计</span>"
+        f"未聚焦任务，奖励暂停累计</span>"
     )
 
 
@@ -356,7 +370,7 @@ def format_goal_root_line_html(
     is_running: bool = False,
     muted: bool = False,
 ) -> str:
-    """目录树根节点标题行：目标标题 + 子项完成数量。"""
+    """目录树根节点标题行：任务标题 + 子项完成数量。"""
     title = _html_escape(task.title)
     if is_running:
         weight = "800"
@@ -549,7 +563,7 @@ def format_goal_ops_html(operations: int) -> str:
 
 
 def format_goal_compact_html(operations: int, gold: float, diamond: float) -> str:
-    """悬浮窗父目标紧凑统计一行。"""
+    """悬浮窗父任务紧凑统计一行。"""
     parts = [
         f'<span style="color:{_COLOR_OPS};font-weight:700">操作 {operations}</span>',
         f'<span style="color:{_COLOR_GOLD};font-weight:700">金 {format_amount(gold)}</span>',
