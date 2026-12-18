@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """网页锁 · 本地桥接服务（独立运行入口）。
 
-AimLoot 主程序已内置同一桥接服务，正常使用 AimLoot 时无需运行本脚本。
+TaskLoot 主程序已内置同一桥接服务，正常使用 TaskLoot 时无需运行本脚本。
 本文件保留给单独调试或其它自律脚本使用：
   python webpage-lock/grant_bridge.py
   python webpage-lock/grant_bridge.py --grant

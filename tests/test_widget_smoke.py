@@ -82,7 +82,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
 
     def test_global_summary_shows_today_stats_only(self):
         widget = self.widget
-        text = widget.global_summary.text()
+        text = widget.today_done_lbl.text() + widget.today_runtime_lbl.text()
         self.assertIn("今日完成", text)
         self.assertIn("今日运行", text)
         self.assertNotIn("总操作", text)

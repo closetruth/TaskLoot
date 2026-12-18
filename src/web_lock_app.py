@@ -28,7 +28,7 @@ BRIDGE_TIMEOUT = 1.5
 _RULES = {
     "douyin": {
         "id": DOUYIN_RULE.id,
-        "title": "AimLoot - 抖音网页版自控",
+        "title": "TaskLoot - 抖音网页版自控",
         "url": DOUYIN_RULE.home_url,
         "hosts": DOUYIN_RULE.allowed_hosts + ("douyin.com",),
         "inject": DOUYIN_RULE.inject_js,
@@ -39,8 +39,15 @@ _RULES = {
 def storage_root(rule_id: str) -> Path:
     if os.name == "nt":
         base = os.environ.get("APPDATA") or str(Path.home())
-        return Path(base) / "AimLoot" / "webview2_profile" / rule_id
-    return Path.home() / ".aimloot" / "webview2_profile" / rule_id
+        new_profile = Path(base) / "TaskLoot" / "webview2_profile" / rule_id
+        old_profile = Path(base) / "AimLoot" / "webview2_profile" / rule_id
+    else:
+        new_profile = Path.home() / ".taskloot" / "webview2_profile" / rule_id
+        old_profile = Path.home() / ".aimloot" / "webview2_profile" / rule_id
+    # 保留旧版 WebView2 登录态；新目录没有 profile 时沿用旧 profile
+    if not new_profile.exists() and old_profile.exists():
+        return old_profile
+    return new_profile
 
 
 def inject_js(rule: dict) -> str:

@@ -1,4 +1,4 @@
-# AimLoot
+# TaskLoot
 
 <p align="center">
   <strong>任务奖励管理工具</strong><br>
@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/closetruth/AimLoot/releases/latest"><img src="https://img.shields.io/github/v/release/closetruth/AimLoot?label=release&color=2f6fed" alt="Latest release"></a>
+  <a href="https://github.com/closetruth/TaskLoot/releases/latest"><img src="https://img.shields.io/github/v/release/closetruth/TaskLoot?label=release&color=2f6fed" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0-blue" alt="License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-111827" alt="Platform">
   <img src="https://img.shields.io/badge/python-3.12%20%7C%203.13-3776ab" alt="Python">
@@ -15,7 +15,7 @@
 
 敲键盘、点鼠标、移动光标会累计操作并周期性开奖；奖励先挂在当前任务上，领进背包后才能花。任务像文件夹一样层层拆解，工作时顺手收集金币、钻石、宝箱和字母。
 
-**当前正式版：[v1.0.8](https://github.com/closetruth/AimLoot/releases/tag/v1.0.8)** · 变更说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md)
+**当前正式版：[v1.0.8](https://github.com/closetruth/TaskLoot/releases/tag/v1.0.8)** · 变更说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md)
 
 ---
 
@@ -77,7 +77,7 @@ B站地址：https://www.bilibili.com/video/BV1wfbJ6iExF/?spm_id_from=0.0.upload
 - 可按顶层任务筛选（或全部）；列头显示当日合计，并给出本周合计
 - 换顶层或换叶子会切段；跨午夜按自然日切开
 - 图例按身份配色，对照格子颜色
-- 独立日志：`%APPDATA%\AimLoot\runtime_intervals.json`
+- 独立日志：`%APPDATA%\TaskLoot\runtime_intervals.json`
 
 设计细节：[周视图规格](docs/superpowers/specs/2026-09-02-weekly-runtime-intervals-design.md)
 
@@ -106,7 +106,7 @@ B站地址：https://www.bilibili.com/video/BV1wfbJ6iExF/?spm_id_from=0.0.upload
 完成任务、领取子任务或领取缓动宝箱时弹出三轴老虎机（金 / 钻 / 点 / ♪）：
 
 - **三同大奖**：金 / 钻按基础奖励倍率加成；点按幂律发放 1～20 点（经本地 `POST http://127.0.0.1:8765/grant` 加到 webpage-lock 滑动额度）；♪ 给 3 张随机歌曲试听券
-- AimLoot 启动时会自动运行内置 webpage-lock 桥接（`127.0.0.1:8765`），不需要再单独运行 `grant_bridge.py`；额度会排队等待网页锁扩展领取
+- TaskLoot 启动时会自动运行内置 webpage-lock 桥接（`127.0.0.1:8765`），不需要再单独运行 `grant_bridge.py`；额度会排队等待网页锁扩展领取
 - **两同微奖**：金 base×0.2、钻 base×0.05、1 点、1 张试听券
 - **近失演出**：前两轴同号时第三轴慢停并擦线回弹；高频的点给强悬念反馈，稀有的 ♪ 轻处理
 - 收下 / Esc / 关窗都会恰好结算一次，奖励不丢
@@ -130,9 +130,9 @@ B站地址：https://www.bilibili.com/video/BV1wfbJ6iExF/?spm_id_from=0.0.upload
 
 ### 💿 正式版（推荐）
 
-1. 🔗 打开 [Releases](https://github.com/closetruth/AimLoot/releases/latest)
-2. 📦 下载 `AimLoot-vX.Y.Z.zip`（如 `AimLoot-v1.0.8.zip`）并解压
-3. ▶️ 双击 `AimLoot.exe`
+1. 🔗 打开 [Releases](https://github.com/closetruth/TaskLoot/releases/latest)
+2. 📦 下载 `TaskLoot-vX.Y.Z.zip`（如 `TaskLoot-v1.0.8.zip`）并解压
+3. ▶️ 双击 `TaskLoot.exe`
 
 > SmartScreen：点「更多信息」→「仍要运行」（exe 未签名）。首次启动解压内置依赖会稍慢。
 >
@@ -190,7 +190,7 @@ python run.py --game word <session_in.json>
 build.bat
 ```
 
-产物：`dist\AimLoot\AimLoot.exe`（需根目录 `AimLoot.spec`）。
+产物：`dist\TaskLoot\TaskLoot.exe`（需根目录 `TaskLoot.spec`）。
 
 > 非 Windows 无「固定到所有虚拟桌面」；macOS 上 pynput 需辅助功能权限。
 
@@ -218,14 +218,14 @@ build.bat
 
 | 路径 | 用途 |
 |------|------|
-| 💾 `%APPDATA%\AimLoot\data.json` | 主存档（任务、背包、开奖…） |
-| 📅 `%APPDATA%\AimLoot\runtime_intervals.json` | 本周时段日志 |
-| 🎮 `%APPDATA%\AimLoot\game_sessions\` | 小游戏临时会话 |
-| 🔊 `%APPDATA%\AimLoot\sfx_cache\` | 非原生音效转码缓存 |
+| 💾 `%APPDATA%\TaskLoot\data.json` | 主存档（任务、背包、开奖…） |
+| 📅 `%APPDATA%\TaskLoot\runtime_intervals.json` | 本周时段日志 |
+| 🎮 `%APPDATA%\TaskLoot\game_sessions\` | 小游戏临时会话 |
+| 🔊 `%APPDATA%\TaskLoot\sfx_cache\` | 非原生音效转码缓存 |
 
 - 约每 **15 秒**自动保存，退出时再存一次
 - 损坏时尝试 `.bak*` / `.anchor` / `.snap.*` 恢复，并备份为 `data.broken.*.json`
-- 旧版 `%APPDATA%\Adventure` 会**复制**迁到 `%APPDATA%\AimLoot`（失败则继续用旧目录并提示）
+- 旧版 `%APPDATA%\AimLoot` / `%APPDATA%\Adventure` 会**复制**迁到 `%APPDATA%\TaskLoot`（失败则继续用旧目录并提示）
 - **只计次数**，不记录按键内容、坐标或前台应用名；数据仅本机，不上传
 
 `data.json` 主要字段：`inventory`、`tasks[]`、`total_operations`、`roll_runtime`、`ease_chests`、`roll_history[]`、`settings`。实际开奖以 `roll_runtime` 为准；`settings` 里旧 roll 字段仅供迁移。常量见 `src/reward_system.py`。
@@ -268,9 +268,9 @@ build.bat
 <h2 id="项目结构">📁 项目结构</h2>
 
 ```
-AimLoot/
+TaskLoot/
 ├── run.py / run.bat / install.bat / build.bat / fix_game.bat
-├── AimLoot.spec · requirements.txt · LICENSE
+├── TaskLoot.spec · requirements.txt · LICENSE
 ├── assets/sounds/          # roll_gold.* / roll_diamond.* / grid_full.* / chest_get.* ；op/ ease/ aim/ 需自备
 ├── docs/                   # 概率、开箱、设计规格；media/ 为本地演示视频
 ├── games/

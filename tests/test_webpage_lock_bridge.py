@@ -93,13 +93,13 @@ class WebpageLockBridgeTests(unittest.TestCase):
         self.assertFalse(second.start())
         self.assertFalse(second.running)
 
-    def test_default_pending_path_uses_aimloot_appdata(self):
+    def test_default_pending_path_uses_taskloot_appdata(self):
         with mock.patch.dict(
             os.environ, {"APPDATA": r"C:\Users\Test\AppData\Roaming"}
         ):
             path = self.bridge.default_pending_path()
         self.assertEqual(path.name, "webpage_lock_pending.json")
-        self.assertEqual(path.parent.name, "AimLoot")
+        self.assertEqual(path.parent.name, "TaskLoot")
 
     def test_application_quit_stops_embedded_bridge(self):
         from src.main import Application

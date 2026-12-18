@@ -55,7 +55,7 @@
 
 | 文档 | 主题 |
 |------|------|
-| 🏷️ [2026-09-12-aimloot-rebrand-design.md](superpowers/specs/2026-09-12-aimloot-rebrand-design.md) | 产品从 Adventure 重命名为 AimLoot（存档迁移） |
+| 🏷️ [2026-09-12-taskloot-rebrand-design.md](superpowers/specs/2026-09-12-taskloot-rebrand-design.md) | 产品从 Adventure 重命名为 TaskLoot（存档迁移） |
 | 📅 [2026-09-02-weekly-runtime-intervals-design.md](superpowers/specs/2026-09-02-weekly-runtime-intervals-design.md) | 任务管理「本周」运行时段周视图 |
 | ⚔️ [2026-09-02-word-arena-front-clash-design.md](superpowers/specs/2026-09-02-word-arena-front-clash-design.md) | 词汇自走棋：前排对撞战斗 |
 | 🌱 [2026-09-02-word-arena-synergy-growth-design.md](superpowers/specs/2026-09-02-word-arena-synergy-growth-design.md) | 词汇自走棋：站位配合与成长词 |
@@ -66,7 +66,7 @@
 
 | 文档 | 说明 |
 |------|------|
-| 🏷️ [2026-09-12-aimloot-rebrand.md](superpowers/plans/2026-09-12-aimloot-rebrand.md) | AimLoot 重命名与存档迁移的分步实现计划 |
+| 🏷️ [2026-09-12-taskloot-rebrand.md](superpowers/plans/2026-09-12-taskloot-rebrand.md) | TaskLoot 重命名与存档迁移的分步实现计划 |
 | 📅 [2026-09-02-weekly-runtime-intervals.md](superpowers/plans/2026-09-02-weekly-runtime-intervals.md) | 本周时段功能的分步实现计划 |
 
 ---

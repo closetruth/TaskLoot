@@ -231,7 +231,7 @@ def _decode_source(path: str) -> list:
     exe = shutil.which("ffmpeg")
     if exe is None:
         raise RuntimeError("找不到 ffmpeg，无法解码参照录音")
-    tmp = os.path.join(tempfile.gettempdir(), "aimloot_slot_src.wav")
+    tmp = os.path.join(tempfile.gettempdir(), "taskloot_slot_src.wav")
     subprocess.run(
         [exe, "-hide_banner", "-loglevel", "error", "-i", path,
          "-ac", "1", "-ar", str(SR), "-y", tmp],

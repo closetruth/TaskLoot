@@ -43,7 +43,7 @@ REM Run unit tests (stdlib unittest, offscreen UI regression included)
 
 `run.py` is the single entry point. Without `--game`, it calls `src.main.main()` — the PySide6 Qt desktop app. With `--game`, it dispatches to `games/pet_arena.py`, `games/pixel_tactics.py`, or `games/word_arena.py` as a **subprocess** launched by the main app.
 
-`webpage-lock/` is a Chrome/Edge extension kept in this repo; AimLoot embeds the bridge (`src/webpage_lock_bridge.py`) and auto-starts it on `127.0.0.1:8765` while running. `webpage-lock/grant_bridge.py` is an optional standalone wrapper. The extension itself is not part of the AimLoot build.
+`webpage-lock/` is a Chrome/Edge extension kept in this repo; TaskLoot embeds the bridge (`src/webpage_lock_bridge.py`) and auto-starts it on `127.0.0.1:8765` while running. `webpage-lock/grant_bridge.py` is an optional standalone wrapper. The extension itself is not part of the TaskLoot build.
 
 ### Threading model
 
@@ -69,7 +69,7 @@ QTimer @ 50ms (main thread)
 - `Reward` is gold+diamond plus optional crit multipliers.
 - `RollAccum` tracks rewards accumulated *since* the last roll checkpoint (global display).
 - `RollRuntime` holds the current roll cycle: `next_roll_at`, `roll_span`, `segment_colors`, `gold_chance` / `diamond_chance`, amount ranges, `last_shuffle_at`. Persisted; `settings` roll fields are migration-only.
-- Weekly runtime intervals are **not** in `AppState`; they live in `%APPDATA%\AimLoot\runtime_intervals.json` via `src/runtime_intervals.py`.
+- Weekly runtime intervals are **not** in `AppState`; they live in `%APPDATA%\TaskLoot\runtime_intervals.json` via `src/runtime_intervals.py`.
 
 ### Operation accounting
 
@@ -95,10 +95,10 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 | `src/chest_opening.py` | Chest unlock timers + letter/currency open RNG; gold speedup / instant open / batch open |
 | `src/branding.py` | `APP_NAME` / `APP_NAME_ZH` / tray tooltip / window titles |
 | `src/input_monitor.py` | `InputMonitor`: QTimer + GetAsyncKeyState; mouse-move distance; VM fallbacks |
-| `src/storage.py` | `load_state()` / `save_state()`: atomic JSON to `%APPDATA%\AimLoot\data.json`; copy-migrate from `%APPDATA%\Adventure`; backups / anchor / snapshots |
+| `src/storage.py` | `load_state()` / `save_state()`: atomic JSON to `%APPDATA%\TaskLoot\data.json`; copy-migrate from `%APPDATA%\AimLoot` / `%APPDATA%\Adventure`; backups / anchor / snapshots |
 | `src/game_launcher.py` | `launch_pet_arena()` / `launch_pixel_tactics()` / `launch_word_arena()` |
-| `src/game_protocol.py` | `GameSession` / `GameResult` JSON protocol under `%APPDATA%\AimLoot\game_sessions\` |
-| `src/webpage_lock_bridge.py` | Embedded webpage-lock HTTP bridge on `127.0.0.1:8765` (`/poll`, `/state`, `/grant`); pending credits stored at `%APPDATA%\AimLoot\webpage_lock_pending.json`; auto-started/stopped by `Application`; degrades silently if port is already in use |
+| `src/game_protocol.py` | `GameSession` / `GameResult` JSON protocol under `%APPDATA%\TaskLoot\game_sessions\` |
+| `src/webpage_lock_bridge.py` | Embedded webpage-lock HTTP bridge on `127.0.0.1:8765` (`/poll`, `/state`, `/grant`); pending credits stored at `%APPDATA%\TaskLoot\webpage_lock_pending.json`; auto-started/stopped by `Application`; degrades silently if port is already in use |
 | `src/migrate_accounting.py` | Flat-task → nested subtask migration; `detach_subtask_progress_to_legacy` for decompose |
 
 ### UI modules

@@ -18,7 +18,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-# 测试可覆盖；默认存到 %APPDATA%\AimLoot（其它平台 ~/.aimloot）。
+# 测试可覆盖；默认存到 %APPDATA%\TaskLoot（其它平台 ~/.taskloot）。
 PENDING_FILE: Optional[Path | str] = None
 _LOCK = threading.Lock()
 
@@ -32,8 +32,8 @@ def default_pending_path() -> Path:
     """待发放额度文件路径（与主存档数据目录同级）。"""
     if os.name == "nt":
         base = os.environ.get("APPDATA") or str(Path.home())
-        return Path(base) / "AimLoot" / "webpage_lock_pending.json"
-    return Path.home() / ".aimloot" / "webpage_lock_pending.json"
+        return Path(base) / "TaskLoot" / "webpage_lock_pending.json"
+    return Path.home() / ".taskloot" / "webpage_lock_pending.json"
 
 
 def pending_path() -> Path:

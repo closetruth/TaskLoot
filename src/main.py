@@ -1,4 +1,4 @@
-"""AimLoot 应用入口。
+"""TaskLoot 应用入口。
 
 启动流程:
 1. 加载本地数据 (AppState);

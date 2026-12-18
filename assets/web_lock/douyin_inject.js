@@ -1,4 +1,4 @@
-﻿// AimLoot web_lock inject for Douyin (WebView2 subprocess · pywebview js_api bridge)
+﻿// TaskLoot web_lock inject for Douyin (WebView2 subprocess · pywebview js_api bridge)
 // 参照 webpage-lock/content.js：
 //   - 第一条视频作为基准不扣次，之后每次切换扣 1 次；
 //   - 可刷次数来自老虎机点数（1 点 = 1 次，每天 00:00 清零，当天不用作废）；
@@ -9,8 +9,8 @@
 //   api.consume(view_id) -> { accepted, reason, remaining, used_today, day, ... }
 (function () {
   "use strict";
-  if (window.__aimlootWebLockInjected) return;
-  window.__aimlootWebLockInjected = true;
+  if (window.__tasklootWebLockInjected) return;
+  window.__tasklootWebLockInjected = true;
 
   const POLL_MS = 1000;
   const OVERLAY_ID = "dy-discipline-lock";
@@ -18,7 +18,7 @@
   const LOCK_STYLE_ID = "dy-discipline-lock-style";
   const BADGE_ID = "dy-discipline-badge";
   const SPEED_BTN_ID = "dy-discipline-speed";
-  const SPEED_KEY = "aimloot_web_lock_speed";
+  const SPEED_KEY = "taskloot_web_lock_speed";
   const SPEEDS = [1, 3, 4];
   // 需要拦截的滚动/翻页事件（wheel=鼠标滚轮，touchmove=触屏，keydown=键盘翻页）
   const blockedEvents = ["wheel", "touchmove", "keydown"];
@@ -67,11 +67,11 @@
     if (!overlay) return;
     const reason = lockReason();
     let title = "可刷次数已用完";
-    let msg = "在 AimLoot 完成目标，或在老虎机抽到点数后再来";
+    let msg = "在 TaskLoot 完成任务，或在老虎机抽到点数后再来";
     let foot = "老虎机点数 1 点 = 1 次滑动<br>每天 00:00 清零，当天不用作废";
     if (reason === "offline") {
-      title = "无法连接 AimLoot";
-      msg = "本地桥接未响应，请确认 AimLoot 正在运行";
+      title = "无法连接 TaskLoot";
+      msg = "本地桥接未响应，请确认 TaskLoot 正在运行";
       foot = "连接恢复后自动解锁";
     }
     const t = overlay.querySelector(".dy-lock-title");

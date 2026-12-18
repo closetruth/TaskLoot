@@ -14,6 +14,7 @@ from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer,
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import (
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -44,7 +45,8 @@ from .ui.roll_bar import (
 from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
 from .text import (
     format_roll_history_lines_html,
-    format_today_summary_html,
+    format_today_done_html,
+    format_today_runtime_html,
 )
 from .ui.qss import WIDGET_STYLESHEET
 from .ui.window_drag import DragHandleBar, SystemMoveFilter
@@ -258,29 +260,51 @@ class FloatingWidget(QWidget):
         global_lay.setSpacing(6)
         global_lay.addWidget(make_section_title("全局"))
 
-        summary_row = QHBoxLayout()
-        summary_row.setContentsMargins(0, 0, 0, 0)
-        summary_row.setSpacing(6)
+        stats_card = QFrame()
+        stats_card.setObjectName("GlobalStatsCard")
+        stats_grid = QGridLayout(stats_card)
+        stats_grid.setContentsMargins(8, 6, 8, 7)
+        stats_grid.setHorizontalSpacing(14)
+        stats_grid.setVerticalSpacing(3)
+        stats_grid.setColumnStretch(0, 1)
+        stats_grid.setColumnStretch(1, 1)
+
+        gold_row = QHBoxLayout()
+        gold_row.setContentsMargins(0, 0, 0, 0)
+        gold_row.setSpacing(4)
         gold_cap = QLabel("金币")
         gold_cap.setObjectName("GlobalCap")
         gold_cap.setStyleSheet("color: #f5c842; font-weight: 500;")
         self.gold_reel = RollingAmount("#f5c842")
+        gold_row.addWidget(gold_cap)
+        gold_row.addWidget(self.gold_reel)
+        gold_row.addStretch(1)
+
+        diam_row = QHBoxLayout()
+        diam_row.setContentsMargins(0, 0, 0, 0)
+        diam_row.setSpacing(4)
         diam_cap = QLabel("钻石")
         diam_cap.setObjectName("GlobalCap")
         diam_cap.setStyleSheet("color: #5ec8f2; font-weight: 500;")
         self.diamond_reel = RollingAmount("#5ec8f2")
-        summary_row.addStretch(1)
-        summary_row.addWidget(gold_cap)
-        summary_row.addWidget(self.gold_reel)
-        summary_row.addWidget(diam_cap)
-        summary_row.addWidget(self.diamond_reel)
-        global_lay.addLayout(summary_row)
+        diam_row.addWidget(diam_cap)
+        diam_row.addWidget(self.diamond_reel)
+        diam_row.addStretch(1)
 
-        self.global_summary = QLabel("")
-        self.global_summary.setObjectName("GlobalSummary")
-        self.global_summary.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        self.global_summary.setTextFormat(Qt.RichText)
-        global_lay.addWidget(self.global_summary)
+        self.today_done_lbl = QLabel("")
+        self.today_done_lbl.setObjectName("GlobalSummary")
+        self.today_done_lbl.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        self.today_done_lbl.setTextFormat(Qt.RichText)
+        self.today_runtime_lbl = QLabel("")
+        self.today_runtime_lbl.setObjectName("GlobalSummary")
+        self.today_runtime_lbl.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        self.today_runtime_lbl.setTextFormat(Qt.RichText)
+
+        stats_grid.addLayout(gold_row, 0, 0)
+        stats_grid.addLayout(diam_row, 0, 1)
+        stats_grid.addWidget(self.today_done_lbl, 1, 0)
+        stats_grid.addWidget(self.today_runtime_lbl, 1, 1)
+        global_lay.addWidget(stats_card)
 
         bar_row = QVBoxLayout()
         bar_row.setSpacing(3)
@@ -455,8 +479,12 @@ class FloatingWidget(QWidget):
     def _paint_ops_and_reels(self) -> None:
         completed = self._today_completed_tasks()
         set_label_html(
-            self.global_summary,
-            format_today_summary_html(len(completed), self._today_runtime_sec),
+            self.today_done_lbl,
+            format_today_done_html(len(completed)),
+        )
+        set_label_html(
+            self.today_runtime_lbl,
+            format_today_runtime_html(self._today_runtime_sec),
         )
         if completed:
             lines = ["今日完成的任务："]
@@ -466,9 +494,10 @@ class FloatingWidget(QWidget):
                     time.localtime(float(task.completed_at or 0.0)),
                 )
                 lines.append(f"- {task.title}（{when}）")
-            self.global_summary.setToolTip("\n".join(lines))
+            tip = "\n".join(lines)
         else:
-            self.global_summary.setToolTip("今日还没有完成的任务")
+            tip = "今日还没有完成的任务"
+        self.today_done_lbl.setToolTip(tip)
         self._paint_currency_reels()
 
     def _paint_currency_reels(self) -> None:
@@ -483,7 +512,7 @@ class FloatingWidget(QWidget):
         """背包已变时立刻开追（不要等鼠标松开后的 UI flush）。"""
         self._sync_currency_lanes()
         self.goal_tree.kick_detail_currency()
-        if not hasattr(self, "global_summary"):
+        if not hasattr(self, "today_done_lbl"):
             return
         self._paint_ops_and_reels()
         self._ensure_currency_timer()

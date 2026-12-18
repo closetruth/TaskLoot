@@ -51,16 +51,20 @@ _load_warning: Optional[str] = None
 _migration_warning: Optional[str] = None
 _resolved_data_dir: Optional[Path] = None
 
-_LEGACY_DIR_NAME_WIN = "Adventure"
-_LEGACY_DIR_NAME_UNIX = ".adventure"
-_NEW_DIR_NAME_WIN = "AimLoot"
-_NEW_DIR_NAME_UNIX = ".aimloot"
+_LEGACY_DIR_NAME_WIN = "AimLoot"
+_LEGACY_DIR_NAME_UNIX = ".aimloot"
+_OLDER_DIR_NAME_WIN = "Adventure"
+_OLDER_DIR_NAME_UNIX = ".adventure"
+_NEW_DIR_NAME_WIN = "TaskLoot"
+_NEW_DIR_NAME_UNIX = ".taskloot"
 
-_MIGRATE_FAIL_MSG = (
-    "未能将旧版 Adventure 存档迁移到 AimLoot 目录。\n"
-    "本会话仍使用旧目录读写；下次启动会再试。\n"
-    "旧数据不会被删除。"
-)
+
+def _migrate_fail_msg(old_dir: Path, new_dir: Path) -> str:
+    return (
+        f"未能将旧版 {old_dir.name} 存档迁移到 {new_dir.name} 目录。\n"
+        "本会话仍使用旧目录读写；下次启动会再试。\n"
+        "旧数据不会被删除。"
+    )
 
 
 def take_load_warning() -> Optional[str]:
@@ -93,7 +97,7 @@ class SaveRejectedError(OSError):
 
 
 def default_data_dir_path() -> Path:
-    """AimLoot 数据目录路径（不创建、不迁移）。"""
+    """TaskLoot 数据目录路径（不创建、不迁移）。"""
     if os.name == "nt":
         base = os.environ.get("APPDATA") or str(Path.home())
         return Path(base) / _NEW_DIR_NAME_WIN
@@ -101,11 +105,19 @@ def default_data_dir_path() -> Path:
 
 
 def legacy_data_dir_path() -> Path:
-    """旧版 Adventure 数据目录路径（不创建）。"""
+    """上一版 AimLoot 数据目录路径（不创建）。"""
     if os.name == "nt":
         base = os.environ.get("APPDATA") or str(Path.home())
         return Path(base) / _LEGACY_DIR_NAME_WIN
     return Path.home() / _LEGACY_DIR_NAME_UNIX
+
+
+def older_data_dir_path() -> Path:
+    """更早的 Adventure 数据目录路径（不创建）。"""
+    if os.name == "nt":
+        base = os.environ.get("APPDATA") or str(Path.home())
+        return Path(base) / _OLDER_DIR_NAME_WIN
+    return Path.home() / _OLDER_DIR_NAME_UNIX
 
 
 def has_valid_save(data_dir: Path) -> bool:
@@ -164,16 +176,19 @@ def migrate_legacy_data_dir(
 
     try:
         new_dir.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(old_dir, new_dir)
+        ignore = shutil.ignore_patterns(
+            "webview2_profile", "web_profile", "debug-*.log", "instance.lock"
+        )
+        shutil.copytree(old_dir, new_dir, ignore=ignore)
     except OSError as exc:
         logger.warning("存档迁移复制失败: %s -> %s (%s)", old_dir, new_dir, exc)
         _remove_incomplete_new_dir(new_dir)
-        return old_dir, _MIGRATE_FAIL_MSG
+        return old_dir, _migrate_fail_msg(old_dir, new_dir)
 
     if has_valid_save(old_dir) and not has_valid_save(new_dir):
         logger.warning("存档迁移后新目录缺少有效 data.json，回退旧目录")
         _remove_incomplete_new_dir(new_dir)
-        return old_dir, _MIGRATE_FAIL_MSG
+        return old_dir, _migrate_fail_msg(old_dir, new_dir)
 
     new_dir.mkdir(parents=True, exist_ok=True)
     logger.info("已从旧目录复制存档到 %s（旧目录保留）", new_dir)
@@ -183,15 +198,22 @@ def migrate_legacy_data_dir(
 def get_data_dir() -> Path:
     """返回数据存放目录，跨平台兼容。
 
-    Windows: %APPDATA%\\AimLoot（必要时从 Adventure 复制迁移）
-    其他:    ~/.aimloot（必要时从 ~/.adventure 复制迁移）
+    Windows: %APPDATA%\\TaskLoot（必要时从旧版 AimLoot / Adventure 复制迁移）
+    其他:    ~/.taskloot（必要时从 ~/.aimloot / ~/.adventure 复制迁移）
     """
     global _resolved_data_dir, _migration_warning
     if _resolved_data_dir is not None:
         return _resolved_data_dir
-    used, warn = migrate_legacy_data_dir(
-        default_data_dir_path(), legacy_data_dir_path()
-    )
+    new_dir = default_data_dir_path()
+    if has_valid_save(new_dir):
+        used, warn = new_dir, None
+    else:
+        old_dir = legacy_data_dir_path()
+        if not (has_valid_save(old_dir) or _dir_has_any_entries(old_dir)):
+            older = older_data_dir_path()
+            if has_valid_save(older) or _dir_has_any_entries(older):
+                old_dir = older
+        used, warn = migrate_legacy_data_dir(new_dir, old_dir)
     _migration_warning = warn
     used.mkdir(parents=True, exist_ok=True)
     _resolved_data_dir = used
@@ -597,7 +619,7 @@ def load_state() -> AppState:
         logger.error("无法读取任何有效存档，新建空白数据")
         _load_warning = (
             "无法读取任何有效存档（可能因异常退出导致文件损坏）。\n"
-            "已新建空白存档；请查看 %APPDATA%\\AimLoot（或旧版 Adventure）下的 .bak 备份文件。"
+            "已新建空白存档；请查看 %APPDATA%\\TaskLoot（或旧版 AimLoot / Adventure）下的 .bak 备份文件。"
         )
     return AppState()
 

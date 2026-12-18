@@ -1,5 +1,5 @@
 @echo off
-REM ===== Launch AimLoot (uses the .venv created by install.bat) =====
+REM ===== Launch TaskLoot (uses the .venv created by install.bat) =====
 setlocal
 pushd "%~dp0"
 

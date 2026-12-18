@@ -128,6 +128,27 @@ def _crit_formula_plain(
     return f"{base}×{mult_txt}→+{format_amount(amount)}{label}"
 
 
+def format_today_done_html(completed_count: int) -> str:
+    """全局区：今日完成任务数（RichText）。"""
+    return (
+        f'<span style="{_font(11)}">'
+        f'<span style="color:{_COLOR_MUTED}">今日完成 </span>'
+        f'<span style="color:{_COLOR_OPS};font-weight:700">{int(completed_count)} 个</span>'
+        "</span>"
+    )
+
+
+def format_today_runtime_html(runtime_seconds: float) -> str:
+    """全局区：今日任务运行时长（RichText）。"""
+    return (
+        f'<span style="{_font(11)}">'
+        f'<span style="color:{_COLOR_MUTED}">今日运行 </span>'
+        f'<span style="color:{_COLOR_OPS};font-weight:700">'
+        f"{_html_escape(format_duration(runtime_seconds))}</span>"
+        "</span>"
+    )
+
+
 def format_today_summary_html(completed_count: int, runtime_seconds: float) -> str:
     """全局区：今日完成任务数 + 今日运行时长（RichText）。"""
     return (

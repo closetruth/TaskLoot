@@ -1,4 +1,4 @@
-"""存档目录从 Adventure → AimLoot 的迁移测试。"""
+"""存档目录从 AimLoot / Adventure → TaskLoot 的迁移测试。"""
 from __future__ import annotations
 
 import os
@@ -23,7 +23,7 @@ class DataDirMigrationTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        self.new_dir = self.root / "AimLoot"
+        self.new_dir = self.root / "TaskLoot"
         self.old_dir = self.root / "Adventure"
         reset_data_dir_cache()
         self.addCleanup(reset_data_dir_cache)
@@ -69,6 +69,24 @@ class DataDirMigrationTests(unittest.TestCase):
         self.new_dir.mkdir(parents=True, exist_ok=True)
         (self.new_dir / "data.json").write_text("not-json", encoding="utf-8")
         self.assertFalse(has_valid_save(self.new_dir))
+
+    @unittest.skipUnless(os.name == "nt", "Windows APPDATA path test")
+    def test_get_data_dir_migrates_previous_aimloot_and_skips_heavy_dirs(self):
+        aim = self.root / "AimLoot"
+        adv = self.root / "Adventure"
+        self._write_save(aim, '{"from": "aimloot"}')
+        self._write_save(adv, '{"from": "adventure"}')
+        (aim / "webpage_lock_pending.json").write_text('{"pending": 5}', encoding="utf-8")
+        (aim / "runtime_intervals.json").write_text("{}", encoding="utf-8")
+        (aim / "webview2_profile").mkdir()
+        (aim / "webview2_profile" / "cache.bin").write_text("x", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"APPDATA": str(self.root)}):
+            used = storage.get_data_dir()
+        self.assertEqual(used, self.root / "TaskLoot")
+        self.assertIn("aimloot", (used / "data.json").read_text(encoding="utf-8"))
+        self.assertTrue((used / "webpage_lock_pending.json").is_file())
+        self.assertTrue((used / "runtime_intervals.json").is_file())
+        self.assertFalse((used / "webview2_profile").exists())
 
 
 if __name__ == "__main__":

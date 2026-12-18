@@ -1,6 +1,6 @@
 # 概率系统设计总览
 
-AimLoot 全部核心随机系统的概率设计。开箱系统的详细公式见 [开箱系统概率设计](chest-opening-probabilities.md)。文档索引见 [README.md](README.md)。
+TaskLoot 全部核心随机系统的概率设计。开箱系统的详细公式见 [开箱系统概率设计](chest-opening-probabilities.md)。文档索引见 [README.md](README.md)。
 
 > 范围:开奖系统(`src/reward_system.py`)、开箱系统(`src/chest_opening.py`)、视觉宝箱条(`src/ui/roll_bar.py`)、老虎机奖励(`src/ui/slot_machine.py`)。音效与小游戏的概率不在此文档。
 
@@ -175,7 +175,7 @@ rng = random.Random(f"chest:{span}:{cycle_id}")    # 单箱 randrange 抽取
 
 - 基础奖励对应币种为 0 时按 1.0 兜底(宝箱场景也有实奖)。
 - 每转期望:点数约 0.51、试听券约 0.26。
-- 试听券按每张随机歌曲发放;`SlotPrizes.apply` 入背包,`deliver_slot_prizes` 再把点数 POST 到 AimLoot 内置的 webpage-lock 桥接(`/grant`,127.0.0.1:8765)。
+- 试听券按每张随机歌曲发放;`SlotPrizes.apply` 入背包,`deliver_slot_prizes` 再把点数 POST 到 TaskLoot 内置的 webpage-lock 桥接(`/grant`,127.0.0.1:8765)。
 
 ---
 

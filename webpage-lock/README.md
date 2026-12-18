@@ -46,7 +46,7 @@
 
 ### 自动发放额度
 
-正常配合 AimLoot 使用时不需要单独启动桥接：AimLoot 启动时会自动运行内置桥接，在 `127.0.0.1:8765` 提供 `/poll`、`/state`、`/grant`，退出时一并关闭。只有不启动 AimLoot、单独调试其它自律脚本时，才需要手动运行（仓库根目录）：
+正常配合 TaskLoot 使用时不需要单独启动桥接：TaskLoot 启动时会自动运行内置桥接，在 `127.0.0.1:8765` 提供 `/poll`、`/state`、`/grant`，退出时一并关闭。只有不启动 TaskLoot、单独调试其它自律脚本时，才需要手动运行（仓库根目录）：
 
 ```bash
 python webpage-lock/grant_bridge.py
@@ -91,8 +91,8 @@ grant_swipe()
 
 插件每 3 秒轮询一次本地服务并领取待发放额度。服务未启动时采用指数退避，最长 60 秒重试一次。
 
-AimLoot 老虎机抽到点数时会调用这个接口：1 点对应 1 次滑动额度（三同点 1～20 点、两同点 1 点）。
-待发放额度保存在 `%APPDATA%\AimLoot\webpage_lock_pending.json`，AimLoot 退出后未领取的额度仍会保留到下次。
+TaskLoot 老虎机抽到点数时会调用这个接口：1 点对应 1 次滑动额度（三同点 1～20 点、两同点 1 点）。
+待发放额度保存在 `%APPDATA%\TaskLoot\webpage_lock_pending.json`，TaskLoot 退出后未领取的额度仍会保留到下次。
 
 ## 工作流程
 
@@ -149,7 +149,7 @@ AimLoot 老虎机抽到点数时会调用这个接口：1 点对应 1 次滑动�
 ├── content.js             # 抖音页面滑动检测、锁定和桥接轮询
 ├── popup.html             # 弹窗界面
 ├── popup.js               # 弹窗显示与状态刷新
-├── grant_bridge.py        # 独立运行入口（AimLoot 已内置桥接）
+├── grant_bridge.py        # 独立运行入口（TaskLoot 已内置桥接）
 ├── tests/
 │   ├── common.test.js     # 状态与并发测试
 │   ├── browser.test.js    # 浏览器功能测试入口

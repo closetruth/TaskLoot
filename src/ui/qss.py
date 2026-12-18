@@ -22,6 +22,11 @@ QLabel#SectionTitle {
 }
 QLabel#GlobalSummary { font-size: 11px; font-weight: 500; }
 QLabel#GlobalCap { font-size: 11px; font-weight: 500; background: transparent; }
+QFrame#GlobalStatsCard {
+    background-color: #232530;
+    border: 1px solid #303446;
+    border-radius: 8px;
+}
 QWidget#RollingAmount { background: transparent; }
 QLabel#RollHistCap { color: #a8b0c4; font-size: 10px; }
 QLabel#RollHist { color: #b8c0d4; font-size: 9px; line-height: 1.25; }
