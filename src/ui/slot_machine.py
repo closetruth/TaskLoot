@@ -166,18 +166,23 @@ _TRIPLE_NOTE_COUNT = 3     # 三同♪ → 3 张试听券
 # 两同微奖（近失级小奖，三同是大奖）：刻意保持小额，不抢三同稀缺感。
 _TWO_PAIR_GOLD = 0.2       # 两金：金币 base×0.2
 _TWO_PAIR_DIAMOND = 0.05   # 两钻：钻石 base×0.05
-_TWO_PAIR_POINT = 1        # 两点：count 1（幂律只留给三同）
 _TWO_PAIR_NOTE = 1         # 两♪：1 张试听券
 _FALLBACK_BASE = 1.0       # base 该币种为 0 时的兜底基准（宝箱场景也有实奖）
 
-# 「点」发放的 count：离散幂律（Zipf）分布，值域 1..20。
-# 权重 w(k) = k ** (-alpha)，alpha 越大越集中在小数、长尾越稀有。
-_GRANT_COUNT_MIN = 1
+# 「点」发放的外部 count：离散幂律（Zipf），权重 w(k) = k ** (-alpha)。
+# 三同点：5..20；两同点：1..10。
+_POINT_GRANT_ALPHA = 0.9
+_GRANT_COUNT_MIN = 5
 _GRANT_COUNT_MAX = 20
-_GRANT_COUNT_ALPHA = 0.9
 _GRANT_COUNT_VALUES = list(range(_GRANT_COUNT_MIN, _GRANT_COUNT_MAX + 1))
 _GRANT_COUNT_WEIGHTS = tuple(
-    float(v) ** (-_GRANT_COUNT_ALPHA) for v in _GRANT_COUNT_VALUES
+    float(v) ** (-_POINT_GRANT_ALPHA) for v in _GRANT_COUNT_VALUES
+)
+_TWO_PAIR_POINT_MIN = 1
+_TWO_PAIR_POINT_MAX = 10
+_TWO_PAIR_POINT_VALUES = list(range(_TWO_PAIR_POINT_MIN, _TWO_PAIR_POINT_MAX + 1))
+_TWO_PAIR_POINT_WEIGHTS = tuple(
+    float(v) ** (-_POINT_GRANT_ALPHA) for v in _TWO_PAIR_POINT_VALUES
 )
 
 # 「点」的外部发放接口（webpage-lock 本地桥接）。
@@ -376,7 +381,7 @@ class SlotPrizes:
     """老虎机一次转动的全部产出：钱 + 点 + 试听券。"""
 
     reward: Reward = field(default_factory=Reward)
-    # 「点」三同/两同要发放的外部 count（三同 1..20 幂律；两同固定 1）
+    # 「点」三同/两同要发放的外部 count（三同 5..20、两同 1..10，均为幂律）
     grant_count: int = 0
     # {歌名: 张数}
     song_tokens: dict = field(default_factory=dict)
@@ -396,9 +401,17 @@ class SlotPrizes:
 
 
 def draw_grant_count(rng: Optional[random.Random] = None) -> int:
-    """从 1..20 的离散幂律（Zipf）分布抽一个发放 count。"""
+    """三同点：从 5..20 的离散幂律（Zipf）分布抽一个发放 count。"""
     r = rng if rng is not None else random.Random()
     return int(r.choices(_GRANT_COUNT_VALUES, weights=_GRANT_COUNT_WEIGHTS)[0])
+
+
+def draw_pair_point_count(rng: Optional[random.Random] = None) -> int:
+    """两同点：从 1..10 的离散幂律（Zipf）分布抽一个发放 count。"""
+    r = rng if rng is not None else random.Random()
+    return int(
+        r.choices(_TWO_PAIR_POINT_VALUES, weights=_TWO_PAIR_POINT_WEIGHTS)[0]
+    )
 
 
 def _post_grant(count: int) -> bool:
@@ -454,8 +467,8 @@ def compute_prizes(
     """按结果结算全部产出。
 
     - 三同金/钻：金/钻倍率（作用于 base 对应币种，空 base 兜底 1.0）
-    - 三同点：发放 count（1..20 离散幂律）；三同♪：3 张随机歌曲试听券
-    - 任意两同（非三同）：微奖（金 base×0.2 / 钻 base×0.05 / 点 1 / ♪ 1 张）
+    - 三同点：发放 count（5..20 离散幂律）；三同♪：3 张随机歌曲试听券
+    - 任意两同（非三同）：微奖（金 base×0.2 / 钻 base×0.05 / 点 1..10 离散幂律 / ♪ 1 张）
     """
     r = rng if rng is not None else random.Random()
     base = base_reward if base_reward is not None else Reward()
@@ -489,7 +502,7 @@ def compute_prizes(
         eff = base.diamond if base.diamond > 0 else _FALLBACK_BASE
         prizes.reward = Reward(diamond=round(eff * _TWO_PAIR_DIAMOND, 2))
     elif pair == _SYM_POINT:
-        prizes.grant_count = _TWO_PAIR_POINT
+        prizes.grant_count = draw_pair_point_count(r)
     elif pair == _SYM_NOTE:
         names = song_names()
         if names:

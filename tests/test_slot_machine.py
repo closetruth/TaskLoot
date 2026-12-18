@@ -1,8 +1,8 @@
 """老虎机弹窗离屏回归测试：三同大奖 / 两同微奖 / 点与试听券 / Esc 不丢奖。
 
 历史 bug：Esc / 关闭窗口会绕过「收下」按钮，奖励 signal 未 emit 导致丢失。
-机制：三同大奖、任意两同微奖（金 base×0.2 / 钻 base×0.05 / 点 1 / ♪ 1 张）；
-三同点 = 1..20 幂律发放 count、三同♪ = 3 张试听券；前两轴同号仍演出近失悬念。
+机制：三同大奖、任意两同微奖（金 base×0.2 / 钻 base×0.05 / 点 1..10 幂律 / ♪ 1 张）；
+三同点 = 5..20 幂律发放 count、三同♪ = 3 张试听券；前两轴同号仍演出近失悬念。
 任何关闭路径都经 _finalize 恰好 emit 一次（可为空 SlotPrizes），重复收下不重复结算。
 """
 from __future__ import annotations
@@ -32,8 +32,12 @@ from src.ui.slot_machine import (
     _SYM_POINT,
     _SYM_NOTE,
     _GRANT_COUNT_VALUES,
+    _GRANT_COUNT_WEIGHTS,
+    _TWO_PAIR_POINT_VALUES,
+    _TWO_PAIR_POINT_WEIGHTS,
     compute_prizes,
     draw_grant_count,
+    draw_pair_point_count,
     near_miss_symbol,
     spin_result,
     triple_probabilities,
@@ -61,7 +65,7 @@ class _StubRng:
         return self.song_index % n
 
     def choices(self, population, weights=None):
-        # 发放 count 时返回 1..20 内的确定值；其余场景退回 population 首元素。
+        # 发放 count 时返回指定范围内的确定值；其余场景退回 population 首元素。
         if self.grant_count in population:
             return [self.grant_count]
         return [population[0]]
@@ -204,7 +208,7 @@ class PureFunctionTests(unittest.TestCase):
 
     def test_triple_point_grants_power_law_count(self):
         prizes = compute_prizes(2, 2, 2, Reward(gold=2.0), _StubRng(grant_count=1))
-        self.assertIn(prizes.grant_count, range(1, 21))
+        self.assertIn(prizes.grant_count, range(5, 21))
         self.assertTrue(prizes.reward.is_empty())
         self.assertEqual(prizes.song_tokens, {})
 
@@ -213,11 +217,26 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(prizes.grant_count, 20)
 
     def test_grant_count_power_law_domain(self):
-        """发放 count 限定在 1..20，且权重单调递减（幂律）。"""
-        self.assertEqual(_GRANT_COUNT_VALUES, list(range(1, 21)))
+        """三同点 count 限定在 5..20，且权重单调递减（幂律）。"""
+        self.assertEqual(_GRANT_COUNT_VALUES, list(range(5, 21)))
+        self.assertEqual(
+            list(_GRANT_COUNT_WEIGHTS),
+            sorted(_GRANT_COUNT_WEIGHTS, reverse=True),
+        )
         for _ in range(200):
             count = draw_grant_count()
-            self.assertIn(count, range(1, 21))
+            self.assertIn(count, range(5, 21))
+
+    def test_pair_point_power_law_domain(self):
+        """两同点 count 限定在 1..10，且权重单调递减（幂律）。"""
+        self.assertEqual(_TWO_PAIR_POINT_VALUES, list(range(1, 11)))
+        self.assertEqual(
+            list(_TWO_PAIR_POINT_WEIGHTS),
+            sorted(_TWO_PAIR_POINT_WEIGHTS, reverse=True),
+        )
+        for _ in range(200):
+            count = draw_pair_point_count()
+            self.assertIn(count, range(1, 11))
 
     def test_triple_note_gives_three_tokens(self):
         prizes = compute_prizes(3, 3, 3, Reward(gold=2.0), _StubRng())
@@ -237,11 +256,19 @@ class PureFunctionTests(unittest.TestCase):
         self.assertAlmostEqual(prizes.reward.diamond, 0.25)
         self.assertEqual(prizes.reward.gold, 0.0)
 
-    def test_pair_point_grants_one(self):
-        """两点（任意位置）→ count 固定 1。"""
-        prizes = compute_prizes(1, 2, 2, Reward(), _StubRng())
-        self.assertEqual(prizes.grant_count, 1)
+    def test_pair_point_grants_power_law_count(self):
+        """两点（任意位置）→ 1..10 幂律 count。"""
+        prizes = compute_prizes(1, 2, 2, Reward(), _StubRng(grant_count=7))
+        self.assertEqual(prizes.grant_count, 7)
         self.assertTrue(prizes.reward.is_empty())
+        self.assertIn(
+            compute_prizes(1, 2, 2, Reward(), _StubRng(grant_count=10)).grant_count,
+            range(1, 11),
+        )
+        self.assertIn(
+            compute_prizes(1, 2, 2, Reward(), _StubRng(grant_count=1)).grant_count,
+            range(1, 11),
+        )
 
     def test_pair_note_gives_one_token(self):
         """两♪ → 1 张试听券。"""
@@ -684,15 +711,16 @@ class SlotMachineDialogTests(_SfxInjection):
         dlg.close()
 
     def test_pair_point_prize_shown(self):
-        """点点金：两同点发 1 点。"""
-        dlg = _make_dialog(Reward(), result=(2, 2, 0), rng=_StubRng())
+        """点点金：两同点发 1..10 点。"""
+        dlg = _make_dialog(Reward(), result=(2, 2, 0), rng=_StubRng(grant_count=7))
         got: list[SlotPrizes] = []
         dlg.prize_decided.connect(got.append)
         _stop_and_wait(dlg)
         self.assertIn("两同点", dlg._result_label.text())
+        self.assertIn("+7", dlg._result_label.text())
         dlg._close_btn.click()
         _app.processEvents()
-        self.assertEqual(got[0].grant_count, 1)
+        self.assertEqual(got[0].grant_count, 7)
         dlg.close()
 
     def test_pair_reward_keeps_near_miss_reveal(self):

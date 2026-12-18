@@ -23,7 +23,7 @@ TaskLoot 全部核心随机系统的概率设计。开箱系统的详细公式�
 | 宝箱条·检查点 | `_cycle_checkpoints` | 固定终点 1.0 | 每视觉周期 | 单箱在条尾 |
 | 宝箱条·稀有度 | `_cycle_chest_rarities` | 种子化加权 | 每视觉周期 | 单箱五档 |
 | 老虎机·三同/两同 | `spin_result` / `compute_prizes` | 虚拟带均匀取样 | 完成任务 / 领宝箱 | 额外奖励 |
-| 老虎机·点数数量 | `draw_grant_count` | 离散幂律 Zipf α=2 (1-20) | 三同点 | 低值常见、长尾稀有 |
+| 老虎机·点数数量 | `draw_grant_count` / `draw_pair_point_count` | 离散幂律 Zipf α=0.9 | 三同点 5-20 / 两同点 1-10 | 高值更常见、仍有长尾 |
 
 ---
 
@@ -166,15 +166,16 @@ rng = random.Random(f"chest:{span}:{cycle_id}")    # 单箱 randrange 抽取
 |------|------|
 | 三同金 | 基础金币 × U[1.5, 4.0] |
 | 三同钻 | 基础钻石 × U[0.3, 1.0] |
-| 三同点 | 1～20 点(离散幂律 Zipf α=2,均值约 2.25;POST `http://127.0.0.1:8765/grant` 加到 webpage-lock 滑动额度) |
+| 三同点 | 5～20 点(离散幂律 Zipf α=0.9,均值约 10.76;POST `http://127.0.0.1:8765/grant` 加到 webpage-lock 滑动额度) |
 | 三同♪ | 3 张随机歌曲试听券 |
 | 两同金 | 基础金币 × 0.2 |
 | 两同钻 | 基础钻石 × 0.05 |
-| 两同点 | 1 点 |
+| 两同点 | 1～10 点(离散幂律 Zipf α=0.9,均值约 3.62) |
 | 两同♪ | 1 张试听券 |
 
 - 基础奖励对应币种为 0 时按 1.0 兜底(宝箱场景也有实奖)。
-- 每转期望:点数约 0.51、试听券约 0.26。
+- 当前点数分布(α=0.9)：三同点 5～20 均值约 10.76（P(5)=12.4%、P(20)=3.5%）；两同点 1～10 均值约 3.62（P(1)=31.0%、P(10)=3.9%）。
+- 每转期望:可刷次数约 2.03（三同点 7.45%×10.76 + 两同点 33.93%×3.62）、试听券约 0.26。
 - 试听券按每张随机歌曲发放;`SlotPrizes.apply` 入背包,`deliver_slot_prizes` 再把点数 POST 到 TaskLoot 内置的 webpage-lock 桥接(`/grant`,127.0.0.1:8765)。
 
 ---
@@ -197,4 +198,27 @@ rng = random.Random(f"chest:{span}:{cycle_id}")    # 单箱 randrange 抽取
 
 开箱测试覆盖:几何分布右偏(P(1)>P(2)>P(3+))、单箱字母不重复、货币均值≈设定、中位数<均值(右偏)、无限尾值存在(5000 采样 >5× 均值)。
 
-老虎机测试覆盖:虚拟带三同/两同概率、四符号奖励、点数幂律 1..20、试听券 3 张及近失/悬念表现。
+老虎机测试覆盖:虚拟带三同/两同概率、四符号奖励、点数幂律（三同 5..20 / 两同 1..10）、试听券 3 张及近失/悬念表现。
+
+---
+
+## 8. 设计依据与风险提示（研究参考）
+
+以下资料用于说明可变奖励、近失和保底机制的研究背景；它们多来自赌博或付费战利品箱场景，且以综述/横断面研究为主，**不能直接证明 TaskLoot 某组数值会导致成瘾或留存提升**。
+
+- **随机比率强化**：James, O'Malley & Tunney (2017), *Understanding the psychology of mobile gambling: A behavioural synthesis*, British Journal of Psychology. https://pmc.ncbi.nlm.nih.gov/articles/PMC5516195/  
+  赌博行为近似 random ratio / variable ratio 强化程序，可变奖励比连续奖励更难消退。
+- **奖励变异与不确定性**：*Engineered highs: Reward variability and frequency as potential prerequisites of behavioural addiction* (2023), Addictive Behaviors, PMID 36701907. https://pubmed.ncbi.nlm.nih.gov/36701907/  
+  奖励“何时中”与“中多少”的多样性可能增加行为成瘾潜力，但属于理论综述，非针对本应用的因果实验。
+- **近失效应证据混杂**：Barton et al. (2017), *The Effect of Losses Disguised as Wins and Near Misses in Electronic Gaming Machines: A Systematic Review*, Journal of Gambling Studies. https://pmc.ncbi.nlm.nih.gov/articles/PMC5663799/  
+  51 项研究中，近失会提高继续玩的动机和生理唤醒，但行为结果并不一致。另有 *The Near-Miss Effect in Slot Machines: A Review and Experimental Analysis Over Half a Century Later*. https://pmc.ncbi.nlm.nih.gov/articles/PMC7214505/ 报告多项实验未能复现近失的强化效果。因此近失适合做表现层氛围，不应伪造结果或当作确定有效的留存手段。
+- **战利品箱相关性**：Raneri et al. (2022), *The role of microtransactions in Internet Gaming Disorder and Gambling Disorder: A preregistered systematic review*, Addictive Behaviors Reports. https://pmc.ncbi.nlm.nih.gov/articles/PMC9006671/  
+  微交易与问题游戏/赌博障碍存在正相关，战利品箱风险更突出；但研究多为横断面调查，因果方向未定。*Loot boxes, problem gambling and problem video gaming: A systematic review and meta-synthesis* (2021), New Media & Society, DOI `10.1177/14614448211027175` 报告战利品箱与问题赌博约 `r≈0.27` 的相关性。
+- **保底与概率披露**：荷兰消费者与市场管理局 ACM 立场文件 *Better protection for players of video games* (2025). https://www.acm.nl/system/files/documents/acm-position-paper-video-games.pdf 指出 pity 系统会因“接近保底”推动继续抽取，建议限制可变奖励系统；*Drafting video game loot box regulation for dummies: a Chinese lesson* (2022), DOI `10.1080/13600834.2022.2088062` 讨论固定/递进式 pity-timer 与概率披露效果有限；*Monetization mechanisms in gacha games* (2025), https://www.sciencedirect.com/science/article/abs/pii/S1875952125001247 的 N=457 实验发现 pity 降低感知风险、提高付费意愿，也可能鼓励非理性消费。
+
+**落地原则**：
+
+- 奖励服务于真实任务完成，不引入真实货币/付费随机奖励；
+- 概率与保底规则透明、可预测，不伪造近失结果或隐藏动态概率；
+- 如加入保底/连续完成奖励，展示进度并设上限，避免无限抽取；
+- TaskLoot 是自律工具，不追求赌场式“最大化无意义操作”，避免奖励机制反噬任务管理目标。
