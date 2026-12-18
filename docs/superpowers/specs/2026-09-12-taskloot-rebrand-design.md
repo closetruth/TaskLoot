@@ -1,8 +1,8 @@
-# AimLoot 品牌重命名
+# TaskLoot 品牌重命名
 
 ## Goal
 
-将产品从 **Adventure** 统一重命名为 **AimLoot**（中文副标题：**目标奖励管理工具**）。用户可见文案、存档目录、开机启动注册表键、构建产物与文档/GitHub 链接一并更新；已有用户从旧 `%APPDATA%\Adventure`（或 `~/.adventure`）自动迁移到新目录，不丢存档。
+将产品从 **Adventure** 统一重命名为 **TaskLoot**（中文副标题：**任务奖励管理工具**）。用户可见文案、存档目录、开机启动注册表键、构建产物与文档/GitHub 链接一并更新；已有用户从旧 `%APPDATA%\Adventure`（或 `~/.adventure`）自动迁移到新目录，不丢存档。
 
 ## Scope
 
@@ -11,11 +11,11 @@
   - UI / 托盘 / 消息框 / 小游戏窗口标题
   - `get_data_dir()` 新路径 + 旧目录一次性迁移
   - `sfx` 等硬编码 `Adventure` 路径改为走 `get_data_dir()`
-  - 开机启动注册表键 `Adventure` → `AimLoot`（清理旧键）
-  - `Adventure.spec` → `AimLoot.spec`，bat 脚本与 README / RELEASE_NOTES 中的产品名、exe、zip、仓库链接
+  - 开机启动注册表键 `Adventure` → `TaskLoot`（清理旧键）
+  - `Adventure.spec` → `TaskLoot.spec`，bat 脚本与 README / RELEASE_NOTES 中的产品名、exe、zip、仓库链接
   - 迁移逻辑的单元测试；改完后跑完整 unittest
 - **Out:**
-  - 实际在 GitHub 上把远程仓库改名（文档先写 `closetruth/AimLoot`；仓库改名由维护者在 GitHub 完成）
+  - 实际在 GitHub 上把远程仓库改名（文档先写 `closetruth/TaskLoot`；仓库改名由维护者在 GitHub 完成）
   - 重写无关历史设计/计划文档全文（仅路径提及可轻量更新）
   - 删除旧 `%APPDATA%\Adventure` 目录（迁移后**保留**旧目录作为备份）
   - 改文件夹外的 Windows 用户名路径、或已发布的旧 release 资产
@@ -24,7 +24,7 @@
 
 采用「品牌常量 + 启动时迁移」：
 
-1. 集中定义 `APP_NAME = "AimLoot"`、`APP_NAME_ZH = "目标奖励管理工具"`（及托盘提示等派生字符串），UI/启动/文档引用常量或等价文案。
+1. 集中定义 `APP_NAME = "TaskLoot"`、`APP_NAME_ZH = "任务奖励管理工具"`（及托盘提示等派生字符串），UI/启动/文档引用常量或等价文案。
 2. `get_data_dir()` 指向新目录；在首次解析数据目录时按规则迁移。
 3. 全局替换剩余产品名字符串；构建与发布文案同步。
 
@@ -34,22 +34,22 @@
 
 | 位置 | 文案 |
 |------|------|
-| 应用名 / 悬浮窗标题 / QLabel 标题 | `AimLoot` |
-| 托盘 tooltip | `AimLoot - 目标奖励管理工具` |
-| 对话框标题 | 如 `目标管理 - AimLoot`、`奖励背包 - AimLoot` |
-| 退出菜单 | `退出 AimLoot` |
-| 消息框 / 单实例提示标题 | `AimLoot` |
-| 小游戏窗口 caption | `AimLoot - …`（原 Adventure 前缀替换） |
-| README / Release 说明 | 产品名 AimLoot；中文介绍带「目标奖励管理工具」 |
+| 应用名 / 悬浮窗标题 / QLabel 标题 | `TaskLoot` |
+| 托盘 tooltip | `TaskLoot - 任务奖励管理工具` |
+| 对话框标题 | 如 `任务管理 - TaskLoot`、`奖励背包 - TaskLoot` |
+| 退出菜单 | `退出 TaskLoot` |
+| 消息框 / 单实例提示标题 | `TaskLoot` |
+| 小游戏窗口 caption | `TaskLoot - …`（原 Adventure 前缀替换） |
+| README / Release 说明 | 产品名 TaskLoot；中文介绍带「任务奖励管理工具」 |
 
-主标题保持英文 **AimLoot**；中文作为副标题出现在托盘与文档，不抢主标题。
+主标题保持英文 **TaskLoot**；中文作为副标题出现在托盘与文档，不抢主标题。
 
 ## Data directory and migration
 
 **新路径**
 
-- Windows：`%APPDATA%\AimLoot`
-- 非 Windows：`~/.aimloot`
+- Windows：`%APPDATA%\TaskLoot`
+- 非 Windows：`~/.taskloot`
 
 **旧路径（仅作迁移源）**
 
@@ -69,17 +69,17 @@
 
 ## Startup registry
 
-`win_utils` 开机启动 Run 键名：`Adventure` → `AimLoot`。
+`win_utils` 开机启动 Run 键名：`Adventure` → `TaskLoot`。
 
-- 启用：写入 `AimLoot` 键；若存在旧 `Adventure` 键则删除。
-- 禁用：删除 `AimLoot` 键；并尝试删除遗留的 `Adventure` 键。
+- 启用：写入 `TaskLoot` 键；若存在旧 `Adventure` 键则删除。
+- 禁用：删除 `TaskLoot` 键；并尝试删除遗留的 `Adventure` 键。
 
 ## Build and docs
 
-- `Adventure.spec` 重命名为 `AimLoot.spec`；`EXE`/`COLLECT` 的 `name='AimLoot'`。
-- `build.bat`、`install.bat`、`run.bat`、`fix_game.bat`、`run_game.bat` 等用户可见脚本说明改为 AimLoot；`build.bat` 调用 `AimLoot.spec`，产物路径 `dist\AimLoot\AimLoot.exe`。
-- `README.md`、`RELEASE_NOTES.md`、`docs/README.md`、`CLAUDE.md`/`AGENTS.md` 中产品名、路径、`closetruth/Adventure` → `closetruth/AimLoot`、`Adventure-vX.Y.Z.zip` → `AimLoot-vX.Y.Z.zip`。
-- 历史 `docs/superpowers/` 文档中的 `%APPDATA%\Adventure` 可改为 AimLoot 或注明已迁移；不强制重写计划全文。
+- `Adventure.spec` 重命名为 `TaskLoot.spec`；`EXE`/`COLLECT` 的 `name='TaskLoot'`。
+- `build.bat`、`install.bat`、`run.bat`、`fix_game.bat`、`run_game.bat` 等用户可见脚本说明改为 TaskLoot；`build.bat` 调用 `TaskLoot.spec`，产物路径 `dist\TaskLoot\TaskLoot.exe`。
+- `README.md`、`RELEASE_NOTES.md`、`docs/README.md`、`CLAUDE.md`/`AGENTS.md` 中产品名、路径、`closetruth/Adventure` → `closetruth/TaskLoot`、`Adventure-vX.Y.Z.zip` → `TaskLoot-vX.Y.Z.zip`。
+- 历史 `docs/superpowers/` 文档中的 `%APPDATA%\Adventure` 可改为 TaskLoot 或注明已迁移；不强制重写计划全文。
 
 ## Testing
 
@@ -95,5 +95,5 @@
 
 ## Out of band (maintainer)
 
-- 在 GitHub 上将仓库从 `Adventure` 重命名为 `AimLoot`，使 README 新链接生效。
-- 下一版 release 资产文件名使用 `AimLoot-vX.Y.Z.zip`。
+- 在 GitHub 上将仓库从 `Adventure` 重命名为 `TaskLoot`，使 README 新链接生效。
+- 下一版 release 资产文件名使用 `TaskLoot-vX.Y.Z.zip`。

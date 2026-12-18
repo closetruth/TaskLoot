@@ -4,7 +4,7 @@
 
 **Goal:** Add a Goal Manager "本周" tab that shows a Monday–Sunday calendar of real run intervals for the top-level goal and focused leaf, recorded forever with calendar dates.
 
-**Architecture:** A `RuntimeIntervalLog` in `src/runtime_intervals.py` opens/closes wall-clock segments from the same `recording` predicate as `tick_active_time`. Persist to `%APPDATA%\AimLoot\runtime_intervals.json` (never `data.json`). `src/ui_week_runtime.py` paints seven vertical 0–24 columns. `TaskDialog` hosts the tab; the floating widget is unchanged.
+**Architecture:** A `RuntimeIntervalLog` in `src/runtime_intervals.py` opens/closes wall-clock segments from the same `recording` predicate as `tick_active_time`. Persist to `%APPDATA%\TaskLoot\runtime_intervals.json` (never `data.json`). `src/ui_week_runtime.py` paints seven vertical 0–24 columns. `TaskDialog` hosts the tab; the floating widget is unchanged.
 
 **Tech Stack:** Python 3.12/3.13, PySide6, stdlib `unittest`, existing `TaskManager` / `PowerMonitor` / `get_data_dir()`.
 
@@ -919,7 +919,7 @@ def close_runtime_log(self, now: Optional[float] = None) -> None:
 
 ```python
 def tick_active_time(self) -> bool:
-    """每秒调用：累加聚焦叶子或扁平目标时长（关屏 / 空闲不计）。"""
+    """每秒调用：累加聚焦叶子或扁平任务时长（关屏 / 空闲不计）。"""
     counting = self.power_monitor.should_count_time() and not self._is_idle()
     seconds = self._active_time.tick(counting_enabled=counting)
     rec, task_id, title, leaf_id, leaf_title = self._recording_identity(counting)
@@ -1027,7 +1027,7 @@ Exact copy:
 |-----------|--------|
 | Leaf focused | `正在运行  顶层「{top}」  ·  「{leaf}」` |
 | Flat active | `正在运行  顶层「{top}」` |
-| Else | `当前没有运行中的目标` |
+| Else | `当前没有运行中的任务` |
 | Hover with leaf | `{top} · {leaf}  {t0}–{t1}  （{dur}）` |
 | Hover flat | `{top}  {t0}–{t1}  （{dur}）` |
 | Legend running | `{label}  运行中` |
@@ -1062,12 +1062,12 @@ class WeekRuntimeTextTests(unittest.TestCase):
     def test_status_leaf_and_flat_and_idle(self):
         state = AppState()
         m = TaskManager(state, PowerMonitor())
-        self.assertEqual(format_running_status(state), "当前没有运行中的目标")
+        self.assertEqual(format_running_status(state), "当前没有运行中的任务")
         t = m.create("写文档")
         self.assertEqual(format_running_status(state), "正在运行  顶层「写文档」")
         leaf = m.add_subtask(t.id, "第 3 章", target_minutes=10)
         t.current_subtask_id = None
-        self.assertEqual(format_running_status(state), "当前没有运行中的目标")
+        self.assertEqual(format_running_status(state), "当前没有运行中的任务")
         m.focus_subtask(t.id, leaf.id)
         self.assertEqual(
             format_running_status(state),
@@ -1149,11 +1149,11 @@ from .ui_text import format_duration
 def format_running_status(state: AppState) -> str:
     active = state.active_task()
     if active is None:
-        return "当前没有运行中的目标"
+        return "当前没有运行中的任务"
     if active.subtasks:
         leaf = active.current_subtask()
         if leaf is None:
-            return "当前没有运行中的目标"
+            return "当前没有运行中的任务"
         return f"正在运行  顶层「{active.title}」  ·  「{leaf.title}」"
     return f"正在运行  顶层「{active.title}」"
 
@@ -1508,7 +1508,7 @@ Expected: all PASS. `test_widget_smoke` still ≤ 600 height (floating widget un
 
 ```bash
 git add src/task_dialog.py tests/test_task_dialog_week.py
-git commit -m "目标管理增加本周 Tab，七列显示顶层与叶子时段"
+git commit -m "任务管理增加本周 Tab，七列显示顶层与叶子时段"
 ```
 
 ---

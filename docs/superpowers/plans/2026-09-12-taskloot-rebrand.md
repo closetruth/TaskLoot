@@ -1,23 +1,23 @@
-# AimLoot Rebrand Implementation Plan
+# TaskLoot Rebrand Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rename the product from Adventure to AimLoot (ZH subtitle 目标奖励管理工具), migrate `%APPDATA%\Adventure` → `%APPDATA%\AimLoot`, and update UI, registry, build, and docs.
+**Goal:** Rename the product from Adventure to TaskLoot (ZH subtitle 任务奖励管理工具), migrate `%APPDATA%\Adventure` → `%APPDATA%\TaskLoot`, and update UI, registry, build, and docs.
 
-**Architecture:** Add `src/branding.py` for display constants. Extend `src/storage.py` with legacy path helpers and copy-based migration that returns which directory to use (new on success / already migrated; old on failure with a warning string). Wire UI/main/games/sfx/win_utils/docs/build to AimLoot.
+**Architecture:** Add `src/branding.py` for display constants. Extend `src/storage.py` with legacy path helpers and copy-based migration that returns which directory to use (new on success / already migrated; old on failure with a warning string). Wire UI/main/games/sfx/win_utils/docs/build to TaskLoot.
 
 **Tech Stack:** Python 3.12+, stdlib `unittest`, `shutil.copytree`, PySide6, PyInstaller spec, Windows registry via `winreg`.
 
 ## Global Constraints
 
-- English product name: `AimLoot` (exact spelling/casing).
-- Chinese subtitle: `目标奖励管理工具`.
-- Tray tooltip: `AimLoot - 目标奖励管理工具`.
-- New data dir: Windows `%APPDATA%\AimLoot`; else `~/.aimloot`.
+- English product name: `TaskLoot` (exact spelling/casing).
+- Chinese subtitle: `任务奖励管理工具`.
+- Tray tooltip: `TaskLoot - 任务奖励管理工具`.
+- New data dir: Windows `%APPDATA%\TaskLoot`; else `~/.taskloot`.
 - Legacy data dir: Windows `%APPDATA%\Adventure`; else `~/.adventure`.
 - Migration: **copy** only; never delete legacy directory.
 - On migration failure: use legacy dir this session + warning string for UI; do not treat incomplete new dir as valid.
-- GitHub remote rename is out of band; docs may already say `closetruth/AimLoot`.
+- GitHub remote rename is out of band; docs may already say `closetruth/TaskLoot`.
 - Do not commit unless the user asks (workspace user rule).
 
 ---
@@ -31,10 +31,10 @@
 | `tests/test_branding.py` | Constant smoke tests |
 | `tests/test_data_dir_migration.py` | Three migration branches + failure rollback |
 | `src/sfx.py` | Use `get_data_dir()` for `sfx_cache` |
-| `src/win_utils.py` | Run key `AimLoot`; clear legacy `Adventure` |
+| `src/win_utils.py` | Run key `TaskLoot`; clear legacy `Adventure` |
 | `src/main.py`, `widget.py`, `task_dialog.py`, `inventory_dialog.py`, `__init__.py` | UI strings |
 | `games/*.py`, `games/__init__.py` | Captions / package docstring |
-| `Adventure.spec` → `AimLoot.spec` | PyInstaller name |
+| `Adventure.spec` → `TaskLoot.spec` | PyInstaller name |
 | `*.bat`, `README.md`, `RELEASE_NOTES.md`, `docs/*`, `CLAUDE.md`, `AGENTS.md` | Docs/scripts |
 | `src/task_manager.py` | Drop hard-coded Adventure debug paths if present |
 
@@ -60,13 +60,13 @@ from src.branding import APP_NAME, APP_NAME_ZH, TRAY_TOOLTIP, window_title
 
 class BrandingTests(unittest.TestCase):
     def test_names(self):
-        self.assertEqual(APP_NAME, "AimLoot")
-        self.assertEqual(APP_NAME_ZH, "目标奖励管理工具")
-        self.assertEqual(TRAY_TOOLTIP, "AimLoot - 目标奖励管理工具")
+        self.assertEqual(APP_NAME, "TaskLoot")
+        self.assertEqual(APP_NAME_ZH, "任务奖励管理工具")
+        self.assertEqual(TRAY_TOOLTIP, "TaskLoot - 任务奖励管理工具")
 
     def test_window_title(self):
-        self.assertEqual(window_title(), "AimLoot")
-        self.assertEqual(window_title("目标管理"), "目标管理 - AimLoot")
+        self.assertEqual(window_title(), "TaskLoot")
+        self.assertEqual(window_title("任务管理"), "任务管理 - TaskLoot")
 
 if __name__ == "__main__":
     unittest.main()
@@ -83,8 +83,8 @@ Expected: `ModuleNotFoundError` or import error for `src.branding`.
 # src/branding.py
 from __future__ import annotations
 
-APP_NAME = "AimLoot"
-APP_NAME_ZH = "目标奖励管理工具"
+APP_NAME = "TaskLoot"
+APP_NAME_ZH = "任务奖励管理工具"
 TRAY_TOOLTIP = f"{APP_NAME} - {APP_NAME_ZH}"
 
 def window_title(suffix: str = "") -> str:
@@ -108,7 +108,7 @@ Run: `.venv\Scripts\python.exe -m unittest tests.test_branding -v`
 
 **Interfaces:**
 - Produces:
-  - `default_data_dir() -> Path` — AimLoot path (mkdir)
+  - `default_data_dir() -> Path` — TaskLoot path (mkdir)
   - `legacy_data_dir() -> Path` — Adventure path (no mkdir required)
   - `has_valid_save(data_dir: Path) -> bool` — `data.json` exists, non-empty, parses as object (or at least starts with `{` after strip)
   - `migrate_legacy_data_dir(new_dir: Path, old_dir: Path) -> tuple[Path, str | None]` — returns `(dir_to_use, warning_or_None)`
@@ -179,7 +179,7 @@ Run: `.venv\Scripts\python.exe -m unittest tests.test_data_dir_migration tests.t
 **Files:**
 - Modify: `src/main.py` — `APP_NAME`, tray, messages; show `take_migration_warning()` like load warning
 - Modify: `src/sfx.py` — `_cache_dir` uses `get_data_dir() / "sfx_cache"`
-- Modify: `src/win_utils.py` — Run key AimLoot; on enable/disable also delete legacy `Adventure`
+- Modify: `src/win_utils.py` — Run key TaskLoot; on enable/disable also delete legacy `Adventure`
 
 **Interfaces:**
 - Consumes: `src.branding.APP_NAME`, `TRAY_TOOLTIP`; `storage.take_migration_warning`
@@ -189,8 +189,8 @@ Run: `.venv\Scripts\python.exe -m unittest tests.test_data_dir_migration tests.t
 ```python
 from .branding import APP_NAME
 LEGACY_STARTUP_NAME = "Adventure"
-# enable: SetValueEx AimLoot; try DeleteValue Adventure
-# disable: DeleteValue AimLoot; try DeleteValue Adventure
+# enable: SetValueEx TaskLoot; try DeleteValue Adventure
+# disable: DeleteValue TaskLoot; try DeleteValue Adventure
 ```
 
 - [ ] **Step 2: Fix `sfx._cache_dir`**
@@ -214,7 +214,7 @@ def _cache_dir() -> Path:
 **Files:**
 - Modify: `src/widget.py`, `src/task_dialog.py`, `src/inventory_dialog.py`, `src/__init__.py`
 - Modify: `games/pet_arena.py`, `games/pixel_tactics.py`, `games/word_arena.py`, `games/__init__.py`
-- Modify: `src/task_manager.py` — remove or retarget hard-coded `...\Adventure\debug-*.log` paths to AimLoot / drop dead debug paths
+- Modify: `src/task_manager.py` — remove or retarget hard-coded `...\Adventure\debug-*.log` paths to TaskLoot / drop dead debug paths
 
 - [ ] **Step 1:** Replace user-visible `Adventure` with `APP_NAME` / `window_title(...)` / `TRAY_TOOLTIP`.
 - [ ] **Step 2:** Game captions: `f"{APP_NAME} - ..."`.
@@ -225,13 +225,13 @@ def _cache_dir() -> Path:
 ### Task 5: Build scripts + docs
 
 **Files:**
-- Rename: `Adventure.spec` → `AimLoot.spec` (change `name='AimLoot'` in EXE and COLLECT)
+- Rename: `Adventure.spec` → `TaskLoot.spec` (change `name='TaskLoot'` in EXE and COLLECT)
 - Modify: `build.bat`, `install.bat`, `run.bat`, `fix_game.bat`, `run_game.bat`
 - Modify: `README.md`, `RELEASE_NOTES.md`, `docs/README.md`, `docs/probability-design.md`, `docs/engagement-mechanics.md`, `CLAUDE.md`, `AGENTS.md`
 - Light touch: `docs/superpowers/specs/2026-09-02-weekly-runtime-intervals-design.md` path line; plan file path line optional
 - Leave `probe_frozen.spec` user path alone or only if it says product Adventure
 
-- [ ] **Step 1:** Rename spec + update bat references to `AimLoot.spec` / `dist\AimLoot\AimLoot.exe`
+- [ ] **Step 1:** Rename spec + update bat references to `TaskLoot.spec` / `dist\TaskLoot\TaskLoot.exe`
 - [ ] **Step 2:** Replace product/repo/zip/path strings in docs
 - [ ] **Step 3:** Grep repo for `Adventure` — remaining hits only: legacy path constants, migration tests, this plan/spec history, intentional "旧称 Adventure" notes
 
@@ -240,7 +240,7 @@ def _cache_dir() -> Path:
 ### Task 6: Full verification
 
 - [ ] **Step 1:** `.venv\Scripts\python.exe -m unittest discover -s tests -v` — all PASS
-- [ ] **Step 2:** Confirm `AimLoot.spec` exists and `Adventure.spec` gone
+- [ ] **Step 2:** Confirm `TaskLoot.spec` exists and `Adventure.spec` gone
 - [ ] **Step 3:** Report summary to user; ask before git commit / GitHub repo rename
 
 ---
