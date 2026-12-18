@@ -251,6 +251,24 @@ class TaskManagerFlowTests(unittest.TestCase):
         self.assertTrue(inner.done and inner.rewards_claimed)
         self.assertTrue(leaf.done and leaf.rewards_claimed)
 
+    def test_add_subtask_rejected_under_completed_parent(self):
+        state, m = _make(self)
+        t = m.create("甲")
+        group = m.add_subtask(t.id, "组", target_minutes=1)
+        a = m.add_subtask(t.id, "A", target_minutes=1, parent_subtask_id=group.id)
+        a.done = True
+        a.rewards_claimed = True
+        self.assertIsNotNone(m.complete_subtask_group(t.id, group.id))
+        self.assertTrue(group.done and group.rewards_claimed)
+        before = len(group.children)
+        self.assertIsNone(
+            m.add_subtask(t.id, "新子任务", parent_subtask_id=group.id),
+            "已完成父任务下不能再添加子任务",
+        )
+        self.assertEqual(len(group.children), before)
+        # 根级仍可正常添加
+        self.assertIsNotNone(m.add_subtask(t.id, "根级子任务"))
+
     def test_tick_active_time_counts_focused_leaf(self):
         state, m = _make(self)
         t = m.create("甲")

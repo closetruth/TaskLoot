@@ -420,7 +420,7 @@ class TaskManager:
         sub = Subtask(title=title, target_seconds=float(target_minutes * 60))
         if parent_subtask_id:
             parent = self._get_subtask(t, parent_subtask_id)
-            if parent is None:
+            if parent is None or parent.done or parent.rewards_claimed:
                 return None
             parent.children.insert(0, sub)
             self._subtask_expanded.setdefault(task_id, set()).add(parent_subtask_id)

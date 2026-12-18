@@ -350,11 +350,16 @@ class GoalTreePanel(QWidget):
         )
 
     def _sync_add_parent_from_selection(self) -> None:
-        """选中文件夹时表单挂到其下；选顶层/叶子则根级添加。"""
+        """选中未完成文件夹时表单挂到其下；选顶层/叶子/已完成分组则根级添加。"""
         parent_id: Optional[str] = None
         if self._selected_subtask_id:
             sub = self.task.find_subtask(self._selected_subtask_id)
-            if sub is not None and sub.is_container():
+            if (
+                sub is not None
+                and sub.is_container()
+                and not sub.done
+                and not sub.rewards_claimed
+            ):
                 parent_id = sub.id
         self._sub_add_parent_id = parent_id
         self._update_add_context()
