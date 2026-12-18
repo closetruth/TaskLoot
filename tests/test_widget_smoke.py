@@ -88,6 +88,23 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         self.assertNotIn("总操作", text)
         self.assertNotIn("近1分", text)
 
+    def test_today_completed_counts_leaf_subtask(self):
+        state, manager, _tmp = _make_manager(self)
+        task = manager.create("父任务")
+        leaf = manager.add_subtask(task.id, "子任务A", target_minutes=1)
+        leaf.done = True
+        leaf.completed_at = 4_000_000_000.0  # far future -> not today
+        widget = FloatingWidget(state, manager)
+        self.addCleanup(widget.deleteLater)
+        widget.close()
+        self.assertEqual(widget._today_completed_items(), [])
+        import time as _time
+
+        leaf.completed_at = _time.time()
+        items = widget._today_completed_items()
+        self.assertEqual(len(items), 1)
+        self.assertIn("父任务 · 子任务A", items[0][0])
+
     def test_click_tree_rows_does_not_resize_window(self):
         widget = self.widget
         tree = widget.goal_tree

@@ -455,16 +455,30 @@ class FloatingWidget(QWidget):
         save_state(self.state)
         logger.info("音效: %s", checked)
 
-    def _today_completed_tasks(self) -> list:
+    def _today_completed_items(self) -> list:
+        """今日完成的项目：顶层任务 + 叶子子任务（不含分组容器）。"""
         today = datetime.now().date()
-        out = []
+        items = []
+
+        def _is_today(ts) -> bool:
+            return ts is not None and datetime.fromtimestamp(ts).date() == today
+
         for task in self.state.tasks:
-            if task.status != TaskStatus.COMPLETED or task.completed_at is None:
-                continue
-            if datetime.fromtimestamp(task.completed_at).date() == today:
-                out.append(task)
-        out.sort(key=lambda t: float(t.completed_at or 0.0))
-        return out
+            if (
+                task.status == TaskStatus.COMPLETED
+                and _is_today(task.completed_at)
+            ):
+                items.append((task.title, float(task.completed_at)))
+            for leaf in task.iter_leaves():
+                if leaf.done and _is_today(leaf.completed_at):
+                    label = (
+                        f"{task.title} · {leaf.title}"
+                        if leaf.title
+                        else task.title
+                    )
+                    items.append((label, float(leaf.completed_at)))
+        items.sort(key=lambda item: item[1])
+        return items
 
     def _refresh_today_runtime(self) -> None:
         day = datetime.now().strftime("%Y-%m-%d")
@@ -477,7 +491,7 @@ class FloatingWidget(QWidget):
         )
 
     def _paint_ops_and_reels(self) -> None:
-        completed = self._today_completed_tasks()
+        completed = self._today_completed_items()
         set_label_html(
             self.today_done_lbl,
             format_today_done_html(len(completed)),
@@ -488,12 +502,9 @@ class FloatingWidget(QWidget):
         )
         if completed:
             lines = ["今日完成的任务："]
-            for task in completed:
-                when = time.strftime(
-                    "%H:%M",
-                    time.localtime(float(task.completed_at or 0.0)),
-                )
-                lines.append(f"- {task.title}（{when}）")
+            for title, ts in completed:
+                when = time.strftime("%H:%M", time.localtime(ts))
+                lines.append(f"- {title}（{when}）")
             tip = "\n".join(lines)
         else:
             tip = "今日还没有完成的任务"
