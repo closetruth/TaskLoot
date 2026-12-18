@@ -336,11 +336,14 @@ class TaskDialog(QDialog):
                 return
             if sub.is_container():
                 if not try_complete_subtask_group(
-                    self, self.manager, task_id, extra
+                    self,
+                    self.manager,
+                    task_id,
+                    extra,
+                    before_slot=self.goal_completed.emit,
                 ):
                     self.refresh()
                     return
-                self.goal_completed.emit()
                 self._emit_state_changed()
                 return
             if not sub.can_finish():
@@ -392,8 +395,12 @@ class TaskDialog(QDialog):
                 self._emit_state_changed()
             return
         elif action == "complete":
-            if try_complete_goal(self, self.manager, task_id):
-                self.goal_completed.emit()
+            if try_complete_goal(
+                self,
+                self.manager,
+                task_id,
+                before_slot=self.goal_completed.emit,
+            ):
                 self._emit_state_changed()
             return
         # 由主程序统一 refresh 对话框，避免与按钮回调同步重建冲突

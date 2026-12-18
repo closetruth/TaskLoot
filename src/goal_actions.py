@@ -1,9 +1,11 @@
 """目标级操作（完成 / 删除）共享 UI 逻辑。"""
 from __future__ import annotations
 
+from typing import Callable, Optional
+
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from .models import Reward, TaskStatus
+from .models import TaskStatus
 from .task_manager import TaskManager
 from .ui.confirm import ask_yes_no
 from .ui.slot_machine import SlotMachineDialog, SlotPrizes, deliver_slot_prizes
@@ -25,7 +27,13 @@ def _confirm_unclaimed(parent: QWidget, count: int) -> bool:
     )
 
 
-def try_complete_goal(parent: QWidget, manager: TaskManager, task_id: str) -> bool:
+def try_complete_goal(
+    parent: QWidget,
+    manager: TaskManager,
+    task_id: str,
+    *,
+    before_slot: Optional[Callable[[], None]] = None,
+) -> bool:
     """尝试完成目标；成功返回 True。弹出老虎机判定额外奖励。"""
     task = manager.get(task_id)
     if task is None or task.status == TaskStatus.COMPLETED:
@@ -46,6 +54,8 @@ def try_complete_goal(parent: QWidget, manager: TaskManager, task_id: str) -> bo
     reward = manager.complete(task_id)
     if reward is None:
         return False
+    if before_slot is not None:
+        before_slot()
     base = reward
     dialog = SlotMachineDialog(base, task_title=f"目标完成 · {task.title}", parent=parent)
     dialog.prize_decided.connect(lambda prizes: _apply_slot_prizes(manager, prizes))
@@ -59,6 +69,8 @@ def try_complete_subtask_group(
     manager: TaskManager,
     task_id: str,
     subtask_id: str,
+    *,
+    before_slot: Optional[Callable[[], None]] = None,
 ) -> bool:
     """尝试完成父分组目标；成功返回 True，并像顶层目标一样弹出老虎机。"""
     task = manager.get(task_id)
@@ -83,6 +95,8 @@ def try_complete_subtask_group(
     reward = manager.complete_subtask_group(task_id, subtask_id)
     if reward is None:
         return False
+    if before_slot is not None:
+        before_slot()
     dialog = SlotMachineDialog(
         reward,
         task_title=f"目标完成 · {sub.title}",

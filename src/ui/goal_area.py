@@ -1312,8 +1312,12 @@ class GoalTreeArea(QWidget):
         self._request_state_sync()
 
     def _on_goal_complete(self, task_id: str) -> None:
-        if try_complete_goal(self, self.manager, task_id):
-            self.goal_completed.emit()
+        if try_complete_goal(
+            self,
+            self.manager,
+            task_id,
+            before_slot=self.goal_completed.emit,
+        ):
             self._request_state_sync()
 
     def _on_goal_delete(self, task_id: str) -> None:
@@ -1344,10 +1348,13 @@ class GoalTreeArea(QWidget):
             return
         if sub.is_container():
             if not try_complete_subtask_group(
-                self, self.manager, task_id, subtask_id
+                self,
+                self.manager,
+                task_id,
+                subtask_id,
+                before_slot=self.goal_completed.emit,
             ):
                 return
-            self.goal_completed.emit()
             self._request_state_sync()
             return
         was_done = sub.done
