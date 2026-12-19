@@ -111,7 +111,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 - `src/ui/task_tree.py` — `TreeRow`, action buttons, `TREE_QSS` / `TASK_TREE_PANEL_QSS`.
 - `src/task_dialog.py` — Task management dialog (includes week tab).
 - `src/ui/week_runtime.py` — Week grid + legend in task dialog「本周」tab; top-level filter and day/week totals.
-- `src/inventory_dialog.py` — Inventory, chests, letters, music exchange (`assets/sounds/aim/` songs cost letters from their filename, or spend one song token), game entry buttons; gold speedup / instant / batch open.
+- `src/inventory_dialog.py` — Inventory, chests, letters, music exchange (`assets/sounds/task/` songs cost letters from their filename, or spend one song token), game entry buttons; gold speedup / instant / batch open.
 - `src/ui/open_chest.py` — animated single-chest opening dialog (pure presentation; results are committed before the dialog opens).
 - `src/ui/chest_summary.py` — Short result panel after instant / batch open (no per-chest animation).
 - `src/ui/roll_bar.py` — `EasedProgressBar` (258–342s cycle, one closed chest at 100%), `SegmentedRollBar`, chest drawing helpers.
@@ -126,7 +126,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 - `src/op_tracker.py` — sliding 60s window of op timestamps (in-memory only).
 - `src/active_time.py` — increments focused leaf or flat task `active_seconds` every 1s tick.
 - `src/power_monitor.py` — `should_count_time()`: false when display is off.
-- `src/sfx.py` — Qt Multimedia. Gold = `roll_gold.*`; diamond = `roll_diamond.*`; grid fill = `grid_full.*` then 8% overlay `ease/`; chest bag = `chest_get.*`; slot machine = `slot_spin_a/b/c.*` per-axis loops (`play_slot_spin` / `stop_slot_spin`) + `reel_stop.*` / `reel_tick.*` / `slot_win.*` / `near_miss*.*` / `suspense.*`; `op/` `ease/` `aim/` folders pick at random. Op tick / grid full / ease full only play when `TaskManager.will_count_operation()` is true (claim chest / complete task are not gated). Defaults: `sound_op_chance=0.2`, `sound_grid_ease_chance=0.08` (legacy 0.4 / 0.25 migrate on load). Slot sounds regenerate via `tools/gen_slot_sounds.py`. `aim/` folder doubles as the song library: song price = letters in its filename (`_song_letter_counts`), playable free with a song token (`Inventory.song_tokens`, won from the slot machine).
+- `src/sfx.py` — Qt Multimedia. Gold = `roll_gold.*`; diamond = `roll_diamond.*`; grid fill = `grid_full.*` then 8% overlay `ease/`; chest bag = `chest_get.*`; slot machine = `slot_spin_a/b/c.*` per-axis loops (`play_slot_spin` / `stop_slot_spin`) + `reel_stop.*` / `reel_tick.*` / `slot_win.*` / `near_miss*.*` / `suspense.*`; `op/` `ease/` `task/` folders pick at random (`task/` falls back to legacy `aim/` if empty). Op tick / grid full / ease full only play when `TaskManager.will_count_operation()` is true (claim chest / complete task are not gated). Defaults: `sound_op_chance=0.2`, `sound_grid_ease_chance=0.08` (legacy 0.4 / 0.25 migrate on load). Slot sounds regenerate via `tools/gen_slot_sounds.py`. `task/` folder doubles as the song library: song price = letters in its filename (`_song_letter_counts`), playable free with a song token (`Inventory.song_tokens`, won from the slot machine).
 - `src/win_utils.py` — pin to all desktops (pyvda), startup registry. No-ops on non-Windows.
 
 ### Game subprocess protocol

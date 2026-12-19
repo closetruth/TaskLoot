@@ -217,8 +217,8 @@ class SfxOpTickChanceTests(unittest.TestCase):
 
 
 class SfxExclusiveFolderTests(unittest.TestCase):
-    def test_ease_overlays_aim_stays_exclusive(self) -> None:
-        _install_sounds(self, ["ease/e.wav", "aim/g.wav"])
+    def test_ease_overlays_task_stays_exclusive(self) -> None:
+        _install_sounds(self, ["ease/e.wav", "task/g.wav"])
         sfx = _forced_player()
         self.addCleanup(sfx.shutdown)
         sfx.play_ease_full()
@@ -227,8 +227,16 @@ class SfxExclusiveFolderTests(unittest.TestCase):
         sfx.play_task_complete()
         self.assertEqual(_busy_count(sfx), 2)
         self.assertEqual(len(sfx._exclusive), 1)
-        self.assertTrue(sfx._exclusive["aim"].busy)
+        self.assertTrue(sfx._exclusive["task"].busy)
         self.assertEqual(len(sfx._pool), 2)
+
+    def test_legacy_aim_folder_still_reads_into_task_lane(self) -> None:
+        _install_sounds(self, ["ease/e.wav", "aim/g.wav"])
+        sfx = _forced_player()
+        self.addCleanup(sfx.shutdown)
+        sfx.play_task_complete()
+        self.assertIn("task", sfx._exclusive)
+        self.assertTrue(sfx._exclusive["task"].busy)
 
 
 class SfxGridFullTests(unittest.TestCase):

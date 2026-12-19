@@ -42,7 +42,8 @@ data.json
 
 # Copyrighted audio purged from history (2026-08): do not re-add to the repo
 assets/sounds/ease/*.mp3
-assets/sounds/aim/*.mp3
+assets/sounds/task/*.mp3
+assets/sounds/aim/*.mp3  # 旧音频目录兼容读取
 
 # AI / 工具过程产物
 .cursor/

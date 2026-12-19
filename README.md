@@ -110,7 +110,7 @@ B站地址：https://www.bilibili.com/video/BV1wfbJ6iExF/?spm_id_from=0.0.upload
 - **两同微奖**：金 base×0.2、钻 base×0.05、点按幂律发放 1～10 点、1 张试听券
 - **近失演出**：前两轴同号时第三轴慢停并擦线回弹；高频的点给强悬念反馈，稀有的 ♪ 轻处理
 - 收下 / Esc / 关窗都会恰好结算一次，奖励不丢
-- **音乐兑换**：`assets/sounds/aim/` 下的歌按文件名里的字母消耗普通字母；有对应试听券时优先免费播放
+- **音乐兑换**：`assets/sounds/task/` 下的歌按文件名里的字母消耗普通字母；有对应试听券时优先免费播放（旧 `assets/sounds/aim/` 目录仍兼容读取）
 
 ### 🎮 小游戏
 
@@ -244,7 +244,7 @@ build.bat
 | `assets/sounds/grid_full.*` | 离散开奖格子满格（先播） |
 | `assets/sounds/ease/` 下若干音乐 | 连续进度条满格必播；离散格子满格后 8% 叠播一条 |
 | `assets/sounds/chest_get.*` | 点箱子领取进背包 |
-| `assets/sounds/aim/` 下若干音乐 | 完成根任务，随机抽一条；同时是音乐兑换曲库（字母兑换 / 试听券免费播放） |
+| `assets/sounds/task/` 下若干音乐 | 完成根任务，随机抽一条；同时是音乐兑换曲库（字母兑换 / 试听券免费播放） |
 | `assets/sounds/slot_spin_a/b/c.*`、`reel_stop.*`、`reel_tick.*`、`slot_win.*`、`near_miss*.*`、`suspense.*` | 老虎机三轴滚动 / 停轴 / 中奖 / 近失 / 悬念；可用 `python tools/gen_slot_sounds.py` 生成 |
 
 正式版 exe 把同样路径放到解压目录的 `_internal/assets/sounds/`。支持 wav / ogg / mp3 等；部分格式需本机 ffmpeg。
@@ -271,7 +271,7 @@ build.bat
 TaskLoot/
 ├── run.py / run.bat / install.bat / build.bat / fix_game.bat
 ├── TaskLoot.spec · requirements.txt · LICENSE
-├── assets/sounds/          # roll_gold.* / roll_diamond.* / grid_full.* / chest_get.* ；op/ ease/ aim/ 需自备
+├── assets/sounds/          # roll_gold.* / roll_diamond.* / grid_full.* / chest_get.* ；op/ ease/ task/ 需自备
 ├── docs/                   # 概率、开箱、设计规格；media/ 为本地演示视频
 ├── games/
 │   ├── pet_arena.py        # 小动物竞技场

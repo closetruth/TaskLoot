@@ -36,7 +36,14 @@ _SLOT_NEAR_MISS_STEM = "near_miss"
 _SLOT_NEAR_MISS_HIGH_STEM = "near_miss_high"
 _SLOT_NEAR_MISS_LOW_STEM = "near_miss_low"
 _SLOT_SUSPENSE_STEM = "suspense"
-_RANDOM_FOLDERS = ("op", "ease", "aim")
+_TASK_COMPLETE_FOLDER = "task"
+_LEGACY_TASK_COMPLETE_FOLDER = "aim"
+_RANDOM_FOLDERS = (
+    "op",
+    "ease",
+    _TASK_COMPLETE_FOLDER,
+    _LEGACY_TASK_COMPLETE_FOLDER,
+)
 _PREWARM_MS = 500
 _MAX_VOICES = 8
 _MAX_OP_VOICES = 3
@@ -180,10 +187,17 @@ def _song_letter_counts(name: str) -> Dict[str, int]:
     return counts
 
 
+def _complete_sound_files() -> List[Path]:
+    """任务完成/音乐兑换音轨：优先 task/，兼容旧 aim/ 目录。"""
+    files = _iter_sound_dir(_sounds_dir() / _TASK_COMPLETE_FOLDER)
+    if not files:
+        files = _iter_sound_dir(_sounds_dir() / _LEGACY_TASK_COMPLETE_FOLDER)
+    return files
+
+
 def bgm_song_list() -> List[Dict[str, object]]:
-    """返回 aim/ 文件夹下的音乐列表，每项含 path / name / letter_counts。"""
-    aim_dir = _sounds_dir() / "aim"
-    files = _iter_sound_dir(aim_dir)
+    """返回 task/ 文件夹下的音乐列表，每项含 path / name / letter_counts。"""
+    files = _complete_sound_files()
     result: List[Dict[str, object]] = []
     for f in files:
         stem = f.stem
@@ -207,7 +221,7 @@ class _Voice:
 
 
 class SfxPlayer(QObject):
-    """叠加池给开奖 / op / ease；aim/grid/chest 独占声道。无文件或关闭音效时 no-op。"""
+    """叠加池给开奖 / op / ease；task/grid/chest 独占声道。无文件或关闭音效时 no-op。"""
 
     def __init__(self, settings: dict, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -408,10 +422,10 @@ class SfxPlayer(QObject):
     def play_task_complete(self) -> None:
         if not self.capable():
             return
-        path = self._pick_from("aim")
+        path = self._pick_from(_TASK_COMPLETE_FOLDER)
         if path is None:
             return
-        self._play_exclusive("aim", path)
+        self._play_exclusive(_TASK_COMPLETE_FOLDER, path)
 
     def play_slot_spin(self, axis: int = 0) -> None:
         """某轴开转：该轴独占一台放映机循环声。
@@ -461,7 +475,7 @@ class SfxPlayer(QObject):
             return
         path = _find_stem(_SLOT_WIN_STEM)
         if path is None:
-            path = self._pick_from("aim")
+            path = self._pick_from(_TASK_COMPLETE_FOLDER)
         if path is None:
             return
         self._play("win", path)
@@ -509,6 +523,13 @@ class SfxPlayer(QObject):
         return _find_stem(_DIAMOND_STEM)
 
     def _folder_paths(self, name: str) -> List[Path]:
+        if name in (_TASK_COMPLETE_FOLDER, _LEGACY_TASK_COMPLETE_FOLDER):
+            cached = self._folder_cache.get(_TASK_COMPLETE_FOLDER)
+            if cached is None:
+                cached = _complete_sound_files()
+                self._folder_cache[_TASK_COMPLETE_FOLDER] = cached
+            self._folder_cache[name] = cached
+            return cached
         cached = self._folder_cache.get(name)
         if cached is None:
             cached = _iter_sound_dir(_sounds_dir() / name)

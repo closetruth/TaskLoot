@@ -451,7 +451,7 @@ def deliver_slot_prizes(prizes: SlotPrizes, inventory: Inventory) -> None:
 
 
 def song_names() -> List[str]:
-    """可开出试听券的歌曲名列表（aim/ 文件夹）。"""
+    """可开出试听券的歌曲名列表（task/ 文件夹，兼容旧 aim/）。"""
     from ..sfx import bgm_song_list
 
     return [str(s["name"]) for s in bgm_song_list()]
