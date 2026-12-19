@@ -95,7 +95,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 | `src/chest_opening.py` | Chest unlock timers + letter/currency open RNG; gold speedup / instant open / batch open |
 | `src/branding.py` | `APP_NAME` / `APP_NAME_ZH` / tray tooltip / window titles |
 | `src/input_monitor.py` | `InputMonitor`: QTimer + GetAsyncKeyState; mouse-move distance; VM fallbacks |
-| `src/storage.py` | `load_state()` / `save_state()`: atomic JSON to `%APPDATA%\TaskLoot\data.json`; copy-migrate from `%APPDATA%\AimLoot` / `%APPDATA%\Adventure`; backups / anchor / snapshots |
+| `src/storage.py` | `load_state()` / `save_state()`: atomic JSON to `%APPDATA%\TaskLoot\data.json`; backups / anchor / snapshots |
 | `src/game_launcher.py` | `launch_pet_arena()` / `launch_pixel_tactics()` / `launch_word_arena()` |
 | `src/game_protocol.py` | `GameSession` / `GameResult` JSON protocol under `%APPDATA%\TaskLoot\game_sessions\` |
 | `src/webpage_lock_bridge.py` | Embedded webpage-lock HTTP bridge on `127.0.0.1:8765` (`/poll`, `/state`, `/grant`); pending credits stored at `%APPDATA%\TaskLoot\webpage_lock_pending.json`; auto-started/stopped by `Application`; degrades silently if port is already in use |

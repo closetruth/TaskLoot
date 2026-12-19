@@ -468,7 +468,7 @@ def save_log(log: RuntimeIntervalLog, path: Optional[Path] = None) -> None:
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_fd, tmp_name = tempfile.mkstemp(
-        prefix="adventure_rt_", suffix=".json", dir=str(path.parent)
+        prefix="taskloot_rt_", suffix=".json", dir=str(path.parent)
     )
     try:
         with os.fdopen(tmp_fd, "w", encoding="utf-8") as f:

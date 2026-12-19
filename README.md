@@ -225,7 +225,6 @@ build.bat
 
 - 约每 **15 秒**自动保存，退出时再存一次
 - 损坏时尝试 `.bak*` / `.anchor` / `.snap.*` 恢复，并备份为 `data.broken.*.json`
-- 旧版 `%APPDATA%\AimLoot` / `%APPDATA%\Adventure` 会**复制**迁到 `%APPDATA%\TaskLoot`（失败则继续用旧目录并提示）
 - **只计次数**，不记录按键内容、坐标或前台应用名；数据仅本机，不上传
 
 `data.json` 主要字段：`inventory`、`tasks[]`、`total_operations`、`roll_runtime`、`ease_chests`、`roll_history[]`、`settings`。实际开奖以 `roll_runtime` 为准；`settings` 里旧 roll 字段仅供迁移。常量见 `src/reward_system.py`。

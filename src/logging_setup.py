@@ -1,6 +1,6 @@
 """应用日志初始化。
 
-日志写入数据目录下的 adventure.log，使用 RotatingFileHandler
+日志写入数据目录下的 taskloot.log，使用 RotatingFileHandler
 控制体积（单文件最大 512KB，保留 2 个备份，总计 ≤1.5MB）。
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ def setup_logging(data_dir: Path, *, debug: bool = False) -> None:
     root.setLevel(logging.DEBUG if debug else logging.INFO)
 
     # 文件 handler（INFO 及以上）
-    log_path = data_dir / "adventure.log"
+    log_path = data_dir / "taskloot.log"
     file_handler = RotatingFileHandler(
         str(log_path), maxBytes=_MAX_BYTES, backupCount=_BACKUP_COUNT,
         encoding="utf-8",

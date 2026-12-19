@@ -55,7 +55,7 @@
 
 | 文档 | 主题 |
 |------|------|
-| 🏷️ [2026-09-12-taskloot-rebrand-design.md](superpowers/specs/2026-09-12-taskloot-rebrand-design.md) | 产品从 Adventure 重命名为 TaskLoot（存档迁移） |
+| 🏷️ [2026-09-12-taskloot-rebrand-design.md](superpowers/specs/2026-09-12-taskloot-rebrand-design.md) | 产品品牌与任务术语统一 |
 | 📅 [2026-09-02-weekly-runtime-intervals-design.md](superpowers/specs/2026-09-02-weekly-runtime-intervals-design.md) | 任务管理「本周」运行时段周视图 |
 | ⚔️ [2026-09-02-word-arena-front-clash-design.md](superpowers/specs/2026-09-02-word-arena-front-clash-design.md) | 词汇自走棋：前排对撞战斗 |
 | 🌱 [2026-09-02-word-arena-synergy-growth-design.md](superpowers/specs/2026-09-02-word-arena-synergy-growth-design.md) | 词汇自走棋：站位配合与成长词 |

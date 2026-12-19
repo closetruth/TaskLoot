@@ -54,7 +54,6 @@ from .storage import (
     load_state,
     save_state,
     take_load_warning,
-    take_migration_warning,
 )
 from .task_dialog import TaskDialog
 from .task_manager import TaskManager
@@ -81,10 +80,6 @@ class Application(QObject):
         self.qt_app.setApplicationName(APP_NAME)
 
         self.state: AppState = load_state()
-        mig_warning = take_migration_warning()
-        if mig_warning:
-            logger.warning("存档迁移: %s", mig_warning.replace("\n", " "))
-            QMessageBox.warning(None, APP_NAME, mig_warning)
         load_warning = take_load_warning()
         if load_warning:
             logger.warning("存档恢复: %s", load_warning.replace('\n', ' '))

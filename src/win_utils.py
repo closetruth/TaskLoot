@@ -99,7 +99,6 @@ def set_startup(enabled: bool, exe_path: Optional[str] = None) -> bool:
 
     key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
     name = APP_NAME
-    legacy_names = ("AimLoot", "Adventure")
     if exe_path is None:
         exe_path = sys.argv[0]
 
@@ -110,17 +109,11 @@ def set_startup(enabled: bool, exe_path: Optional[str] = None) -> bool:
         ) as k:
             if enabled:
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, f'"{exe_path}"')
-                for legacy_name in legacy_names:
-                    try:
-                        winreg.DeleteValue(k, legacy_name)
-                    except FileNotFoundError:
-                        pass
             else:
-                for key_name in (name, *legacy_names):
-                    try:
-                        winreg.DeleteValue(k, key_name)
-                    except FileNotFoundError:
-                        pass
+                try:
+                    winreg.DeleteValue(k, name)
+                except FileNotFoundError:
+                    pass
         return True
     except OSError:
         return False

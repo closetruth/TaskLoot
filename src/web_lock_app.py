@@ -39,15 +39,8 @@ _RULES = {
 def storage_root(rule_id: str) -> Path:
     if os.name == "nt":
         base = os.environ.get("APPDATA") or str(Path.home())
-        new_profile = Path(base) / "TaskLoot" / "webview2_profile" / rule_id
-        old_profile = Path(base) / "AimLoot" / "webview2_profile" / rule_id
-    else:
-        new_profile = Path.home() / ".taskloot" / "webview2_profile" / rule_id
-        old_profile = Path.home() / ".aimloot" / "webview2_profile" / rule_id
-    # 保留旧版 WebView2 登录态；新目录没有 profile 时沿用旧 profile
-    if not new_profile.exists() and old_profile.exists():
-        return old_profile
-    return new_profile
+        return Path(base) / "TaskLoot" / "webview2_profile" / rule_id
+    return Path.home() / ".taskloot" / "webview2_profile" / rule_id
 
 
 def inject_js(rule: dict) -> str:
