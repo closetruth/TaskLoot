@@ -55,7 +55,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         manager.create("健身")
         manager.create("读书笔记整理与知识体系构建复盘总结")
         for t in state.tasks:
-            widget.goal_tree._expanded_goal_ids.add(t.id)
+            widget.task_tree._expanded_task_ids.add(t.id)
         widget.refresh()
         widget.show()
         _app.processEvents()
@@ -107,7 +107,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
 
     def test_click_tree_rows_does_not_resize_window(self):
         widget = self.widget
-        tree = widget.goal_tree
+        tree = widget.task_tree
         before_h = widget.height()
         self.assertLessEqual(
             widget.minimumSizeHint().height(),
@@ -118,7 +118,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
 
         # 点击行 + 根行往返多次（完整走选择/详情面板重建链路）
         rows = list(tree._tree_row_widgets.values())
-        roots = list(tree._goal_root_rows.values())
+        roots = list(tree._task_root_rows.values())
         for _ in range(3):
             for row in rows:
                 QTest.mouseClick(row, Qt.LeftButton)
@@ -137,18 +137,18 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
             "悬浮窗不得使用半透明背景",
         )
 
-    def test_expand_goal_does_not_hide_tree(self):
+    def test_expand_task_does_not_hide_tree(self):
         """回归：折叠后再点展开，根任务不得被裁成看不见。"""
         widget = self.widget
-        tree = widget.goal_tree
-        tree._expanded_goal_ids.clear()
+        tree = widget.task_tree
+        tree._expanded_task_ids.clear()
         widget.refresh()
         _app.processEvents()
         _app.processEvents()
-        roots_before = len(tree._goal_root_rows)
+        roots_before = len(tree._task_root_rows)
         self.assertGreater(roots_before, 0, "折叠后仍应有顶层任务")
         self.assertTrue(
-            any(row.isVisible() for row in tree._goal_root_rows.values()),
+            any(row.isVisible() for row in tree._task_root_rows.values()),
             "折叠后顶层任务应可见",
         )
         folds = [
@@ -160,21 +160,21 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         QTest.mouseClick(folds[0], Qt.LeftButton)
         _app.processEvents()
         _app.processEvents()
-        self.assertEqual(len(tree._goal_root_rows), roots_before)
+        self.assertEqual(len(tree._task_root_rows), roots_before)
         self.assertGreater(
-            tree.subgoals_container.height(),
+            tree.subtasks_container.height(),
             40,
             "展开后树容器高度不得塌成看不见",
         )
         self.assertTrue(
-            any(row.isVisible() for row in tree._goal_root_rows.values()),
+            any(row.isVisible() for row in tree._task_root_rows.values()),
             "展开后顶层任务应仍可见",
         )
 
     def test_refresh_stats_does_not_rebuild_tree(self):
         """按键轻量刷新不得销毁树行，否则点击会落到已删除控件上。"""
         widget = self.widget
-        tree = widget.goal_tree
+        tree = widget.task_tree
         before = {key: id(row) for key, row in tree._tree_row_widgets.items()}
         self.assertTrue(before, "测试前提：应有子任务行")
         widget.note_operation()
@@ -183,7 +183,7 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         after = {key: id(row) for key, row in tree._tree_row_widgets.items()}
         self.assertEqual(before, after)
         btn_ids = []
-        lay = tree.goal_detail_btn_lay
+        lay = tree.task_detail_btn_lay
         for i in range(lay.count()):
             item = lay.itemAt(i)
             w = item.widget() if item is not None else None
@@ -214,11 +214,11 @@ class WidgetGeometryRegressionTest(unittest.TestCase):
         self.assertFalse(widget.is_user_moving())
         self.assertIsNone(QWidget.mouseGrabber())
 
-        row = next(iter(widget.goal_tree._tree_row_widgets.values()))
+        row = next(iter(widget.task_tree._tree_row_widgets.values()))
         QTest.mouseClick(row, Qt.LeftButton)
         _app.processEvents()
         self.assertTrue(
-            bool(widget.goal_tree._selected_task_id),
+            bool(widget.task_tree._selected_task_id),
             "拖窗后点击任务树应能选中",
         )
 
@@ -248,31 +248,31 @@ class TreeScrollAnchorTest(unittest.TestCase):
         _app.processEvents()
 
     def _anchor_position(self, tree, anchor_id: str) -> int:
-        row = tree._goal_root_rows[anchor_id]
-        return row.mapTo(tree.subgoals_scroll.viewport(), QPoint(0, 0)).y()
+        row = tree._task_root_rows[anchor_id]
+        return row.mapTo(tree.subtasks_scroll.viewport(), QPoint(0, 0)).y()
 
     def test_expand_does_not_jump_scroll(self):
         """展开时若树仍可滚动，锚点行必须精确停在原视口位置。"""
         widget = self._make_scrollable_widget()
-        tree = widget.goal_tree
+        tree = widget.task_tree
         # 只展开部分任务：保证折叠一行后内容仍高于视口（有滚动空间）
         tasks = list(widget.state.tasks)
         for t in tasks[: len(tasks) - 1]:
-            tree._expanded_goal_ids.add(t.id)
+            tree._expanded_task_ids.add(t.id)
         widget.refresh()
         self._settle()
 
-        vbar = tree.subgoals_vbar
+        vbar = tree.subtasks_vbar
         self.assertGreater(vbar.maximum(), 0, "测试前提：树应可滚动")
         vbar.setValue(vbar.maximum() // 2)
         _app.processEvents()
 
         anchor_id = tasks[-1].id  # 最后一个（折叠态）任务行
         before_y = self._anchor_position(tree, anchor_id)
-        tree._on_goal_toggle_fold(anchor_id)  # 展开（全树重建）
+        tree._on_task_toggle_fold(anchor_id)  # 展开（全树重建）
         self._settle()
 
-        self.assertIn(anchor_id, tree._goal_root_rows)
+        self.assertIn(anchor_id, tree._task_root_rows)
         self.assertGreater(vbar.maximum(), 0, "展开后仍有滚动空间，可精确保位")
         after_y = self._anchor_position(tree, anchor_id)
         self.assertLessEqual(
@@ -285,22 +285,22 @@ class TreeScrollAnchorTest(unittest.TestCase):
         """边界：收起(内容变矮)后再展开(内容变高)，滚动范围应恢复，
         且再次折叠不跳（锚定在范围恢复的路径上仍生效）。"""
         widget = self._make_scrollable_widget()
-        tree = widget.goal_tree
+        tree = widget.task_tree
         for t in widget.state.tasks:
-            tree._expanded_goal_ids.add(t.id)
+            tree._expanded_task_ids.add(t.id)
         widget.refresh()
         self._settle()
 
-        vbar = tree.subgoals_vbar
+        vbar = tree.subtasks_vbar
         vbar.setValue(vbar.maximum() // 2)
         _app.processEvents()
 
-        anchor_id = list(tree._goal_root_rows)[-1]
+        anchor_id = list(tree._task_root_rows)[-1]
         before_y = self._anchor_position(tree, anchor_id)
 
-        tree._on_goal_toggle_fold(anchor_id)  # 收起
+        tree._on_task_toggle_fold(anchor_id)  # 收起
         self._settle()
-        self.assertIn(anchor_id, tree._goal_root_rows)
+        self.assertIn(anchor_id, tree._task_root_rows)
         after_y = self._anchor_position(tree, anchor_id)
         self.assertLessEqual(
             abs(after_y - before_y), 24,
@@ -309,12 +309,12 @@ class TreeScrollAnchorTest(unittest.TestCase):
 
         # 再展开：范围恢复，锚定仍要求稳定
         mid_y = self._anchor_position(tree, anchor_id)
-        tree._on_goal_toggle_fold(anchor_id)  # 展开
+        tree._on_task_toggle_fold(anchor_id)  # 展开
         self._settle()
-        self.assertIn(anchor_id, tree._goal_root_rows)
-        final_row = tree._goal_root_rows[anchor_id]
+        self.assertIn(anchor_id, tree._task_root_rows)
+        final_row = tree._task_root_rows[anchor_id]
         final_y = self._anchor_position(tree, anchor_id)
-        vp_h = tree.subgoals_scroll.viewport().height()
+        vp_h = tree.subtasks_scroll.viewport().height()
         self.assertTrue(
             -final_row.height() <= final_y < vp_h
             or abs(final_y - mid_y) <= 24,
@@ -323,23 +323,23 @@ class TreeScrollAnchorTest(unittest.TestCase):
 
     def test_collapse_does_not_jump_scroll(self):
         widget = self._make_scrollable_widget()
-        tree = widget.goal_tree
+        tree = widget.task_tree
         for t in widget.state.tasks:
-            tree._expanded_goal_ids.add(t.id)
+            tree._expanded_task_ids.add(t.id)
         widget.refresh()
         self._settle()
 
-        vbar = tree.subgoals_vbar
+        vbar = tree.subtasks_vbar
         self.assertGreater(vbar.maximum(), 0, "测试前提：树应可滚动")
         vbar.setValue(vbar.maximum() // 2)
         _app.processEvents()
 
-        anchor_id = list(tree._goal_root_rows)[-1]
+        anchor_id = list(tree._task_root_rows)[-1]
         before_y = self._anchor_position(tree, anchor_id)
-        tree._on_goal_toggle_fold(anchor_id)  # 收起（全树重建）
+        tree._on_task_toggle_fold(anchor_id)  # 收起（全树重建）
         self._settle()
 
-        self.assertIn(anchor_id, tree._goal_root_rows)
+        self.assertIn(anchor_id, tree._task_root_rows)
         after_y = self._anchor_position(tree, anchor_id)
         self.assertLessEqual(
             abs(after_y - before_y),
@@ -350,18 +350,18 @@ class TreeScrollAnchorTest(unittest.TestCase):
     def test_subtask_group_fold_does_not_jump_scroll(self):
         """子任务分组折叠同样保持视口稳定。"""
         widget = self._make_scrollable_widget()
-        tree = widget.goal_tree
+        tree = widget.task_tree
         for t in widget.state.tasks:
-            tree._expanded_goal_ids.add(t.id)
+            tree._expanded_task_ids.add(t.id)
         widget.refresh()
         self._settle()
 
-        vbar = tree.subgoals_vbar
+        vbar = tree.subtasks_vbar
         self.assertGreater(vbar.maximum(), 0, "测试前提：树应可滚动")
         vbar.setValue(vbar.maximum() // 2)
         _app.processEvents()
 
-        anchor_id = list(tree._goal_root_rows)[-1]
+        anchor_id = list(tree._task_root_rows)[-1]
         before_y = self._anchor_position(tree, anchor_id)
         # 折叠最后一个任务的第一个子任务（它下面还有子行 → 内容收缩）
         task = next(t for t in widget.state.tasks if t.id == anchor_id)
@@ -372,7 +372,7 @@ class TreeScrollAnchorTest(unittest.TestCase):
         tree._on_sub_toggle_fold(anchor_id, sub_id)
         self._settle()
 
-        self.assertIn(anchor_id, tree._goal_root_rows)
+        self.assertIn(anchor_id, tree._task_root_rows)
         after_y = self._anchor_position(tree, anchor_id)
         self.assertLessEqual(
             abs(after_y - before_y),
@@ -571,13 +571,13 @@ class CurrencyCountUpWidgetTests(unittest.TestCase):
         leaf = manager.add_subtask(task.id, "叶子")
         self.assertIsNotNone(leaf)
         leaf.earned_gold = 1.0
-        tree = widget.goal_tree
-        tree._expanded_goal_ids.add(task.id)
+        tree = widget.task_tree
+        tree._expanded_task_ids.add(task.id)
         widget.refresh()
         _app.processEvents()
         tree._on_tree_select(task.id, leaf.id)
         _app.processEvents()
-        self.assertTrue(tree.goal_detail_panel.isVisible())
+        self.assertTrue(tree.task_detail_panel.isVisible())
         self.assertAlmostEqual(tree.detail_gold_reel.amount(), 1.0)
         leaf.earned_gold += 2.0
         widget.kick_currency_display()

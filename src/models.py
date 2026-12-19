@@ -637,9 +637,9 @@ class EaseChestsState:
         self.claimed = (False,)
         self.holding = False
 
-    def note_running(self, units: int, goal_key: str) -> None:
+    def note_running(self, units: int, task_key: str) -> None:
         """把当前叶子的 units 增量累进本轮；换叶子不导入对方生涯总量。"""
-        key = str(goal_key or "")
+        key = str(task_key or "")
         cur = max(0, int(units))
         if key != self.seen_key:
             self.seen_key = key

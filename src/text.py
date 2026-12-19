@@ -277,7 +277,7 @@ def format_roll_history_lines_html(
     return f'<span style="{_font(10)}">' + "<br/>".join(lines) + "</span>"
 
 
-def format_subgoal_runtime_html(sub: Subtask) -> str:
+def format_subtask_runtime_html(sub: Subtask) -> str:
     """子任务运行时长（RichText）。"""
     runtime = format_duration(sub.active_seconds)
     if sub.done:
@@ -368,7 +368,7 @@ def _format_created_completed_html(
     return parts
 
 
-def format_subgoals_focus_hint_html(active: Task) -> str:
+def format_subtasks_focus_hint_html(active: Task) -> str:
     """有未完成叶子子任务但未聚焦时的提示。"""
     if not active.subtasks:
         return ""
@@ -383,7 +383,7 @@ def format_subgoals_focus_hint_html(active: Task) -> str:
     )
 
 
-def format_goal_root_line_html(
+def format_task_root_line_html(
     task: Task,
     *,
     suffix: str = "",
@@ -522,7 +522,7 @@ def format_tree_detail_html(
             lines = ["  ".join(accum_parts)]
         else:
             lines = [
-                format_goal_compact_html(task.rollup_operations(), gold, diamond),
+                format_task_compact_html(task.rollup_operations(), gold, diamond),
                 "  ".join(accum_parts),
             ]
         if task.status == TaskStatus.ACTIVE:
@@ -542,7 +542,7 @@ def format_tree_detail_html(
         parts = [f'<span style="color:{_COLOR_MUTED}">分组</span>']
         if ops or gold or pending.gold or pending.diamond:
             if not omit_compact_currency:
-                parts.append(format_goal_compact_html(ops, gold, diamond))
+                parts.append(format_task_compact_html(ops, gold, diamond))
             if pending.gold or pending.diamond:
                 parts.append(
                     f'<span style="color:{_COLOR_CLAIM};font-weight:700">'
@@ -551,11 +551,11 @@ def format_tree_detail_html(
         return "  ".join(parts)
 
     if omit_compact_currency:
-        parts = [format_subgoal_runtime_html(sub)]
+        parts = [format_subtask_runtime_html(sub)]
     else:
         parts = [
-            format_goal_compact_html(sub.operations, sub.earned_gold, sub.earned_diamond),
-            format_subgoal_runtime_html(sub),
+            format_task_compact_html(sub.operations, sub.earned_gold, sub.earned_diamond),
+            format_subtask_runtime_html(sub),
         ]
     parts.extend(_format_created_completed_html(sub.created_at, sub.completed_at))
     if sub.can_finish():
@@ -574,7 +574,7 @@ def format_tree_detail_html(
     return "  ".join(parts)
 
 
-def format_goal_ops_html(operations: int) -> str:
+def format_task_ops_html(operations: int) -> str:
     """详情操作数（金/钻由 RollingAmount 绘制）。"""
     return (
         f'<span style="{_font(13)}">'
@@ -583,7 +583,7 @@ def format_goal_ops_html(operations: int) -> str:
     )
 
 
-def format_goal_compact_html(operations: int, gold: float, diamond: float) -> str:
+def format_task_compact_html(operations: int, gold: float, diamond: float) -> str:
     """悬浮窗父任务紧凑统计一行。"""
     parts = [
         f'<span style="color:{_COLOR_OPS};font-weight:700">操作 {operations}</span>',

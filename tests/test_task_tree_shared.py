@@ -9,9 +9,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.models import AppState, Reward, Subtask, Task, TaskStatus
 from src.paths import project_root
-from src.ui.goal_shared import (
+from src.ui.task_shared import (
     completion_bonus_gold,
-    goal_detail_actions_signature,
+    task_detail_actions_signature,
     parse_decompose_titles,
     subtree_has_unclaimed,
 )
@@ -29,7 +29,7 @@ class ParseDecomposeTitlesTests(unittest.TestCase):
         self.assertEqual(parse_decompose_titles("只一项"), ["只一项"])
 
 
-class GoalTreeSharedLogicTests(unittest.TestCase):
+class TaskTreeSharedLogicTests(unittest.TestCase):
     def test_completion_bonus_default(self):
         self.assertEqual(completion_bonus_gold(AppState()), 0.5)
 
@@ -39,20 +39,20 @@ class GoalTreeSharedLogicTests(unittest.TestCase):
         self.assertTrue(subtree_has_unclaimed(group))
         self.assertFalse(subtree_has_unclaimed(Subtask(title="空")))
 
-    def test_goal_detail_signature_changes_with_status(self):
+    def test_task_detail_signature_changes_with_status(self):
         task = Task(title="t", status=TaskStatus.PAUSED)
-        paused = goal_detail_actions_signature(task, None)
+        paused = task_detail_actions_signature(task, None)
         task.status = TaskStatus.ACTIVE
-        active = goal_detail_actions_signature(task, None)
+        active = task_detail_actions_signature(task, None)
         self.assertNotEqual(paused, active)
 
-    def test_goal_detail_signature_tracks_container_child_progress(self):
+    def test_task_detail_signature_tracks_container_child_progress(self):
         a = Subtask(title="A")
         group = Subtask(title="组", children=[a])
         task = Task(title="t", subtasks=[group], status=TaskStatus.ACTIVE)
-        before = goal_detail_actions_signature(task, group)
+        before = task_detail_actions_signature(task, group)
         a.done = True
-        after = goal_detail_actions_signature(task, group)
+        after = task_detail_actions_signature(task, group)
         self.assertNotEqual(before, after)
 
     def test_project_root_contains_run_py(self):

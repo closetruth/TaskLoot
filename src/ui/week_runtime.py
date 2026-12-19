@@ -45,7 +45,7 @@ ZOOM_MIN_SPAN = 3.0
 GRID_MIN_PX = 280
 GRID_PX_PER_HOUR = 32
 LEGEND_MAX_PX = 88
-ALL_GOALS_LABEL = "全部任务"
+ALL_TASKS_LABEL = "全部任务"
 # Match QTabWidget::pane in task_dialog; opaque so tall grid/legend clip.
 WEEK_PANE_BG = "#1a1b24"
 WEEK_SCROLL_QSS = f"""
@@ -403,10 +403,10 @@ class WeekRuntimePanel(QWidget):
 
         filter_row = QHBoxLayout()
         filter_row.addWidget(QLabel("顶层任务"))
-        self.combo_goal = QComboBox()
-        self.combo_goal.setMinimumWidth(160)
-        self.combo_goal.currentIndexChanged.connect(self._on_goal_filter_changed)
-        filter_row.addWidget(self.combo_goal, 1)
+        self.combo_task = QComboBox()
+        self.combo_task.setMinimumWidth(160)
+        self.combo_task.currentIndexChanged.connect(self._on_task_filter_changed)
+        filter_row.addWidget(self.combo_task, 1)
 
         zoom = QHBoxLayout()
         self.btn_full = QPushButton("全日")
@@ -543,28 +543,28 @@ class WeekRuntimePanel(QWidget):
         )
         self.refresh()
 
-    def _on_goal_filter_changed(self, index: int) -> None:
-        task_id = self.combo_goal.itemData(index)
+    def _on_task_filter_changed(self, index: int) -> None:
+        task_id = self.combo_task.itemData(index)
         self._filter_task_id = None if not task_id else str(task_id)
         self.refresh()
 
-    def _sync_goal_combo(self, options: list[tuple[str, str]]) -> None:
+    def _sync_task_combo(self, options: list[tuple[str, str]]) -> None:
         """Rebuild combo while preserving selection when still present."""
         wanted = self._filter_task_id
-        self.combo_goal.blockSignals(True)
-        self.combo_goal.clear()
-        self.combo_goal.addItem(ALL_GOALS_LABEL, None)
+        self.combo_task.blockSignals(True)
+        self.combo_task.clear()
+        self.combo_task.addItem(ALL_TASKS_LABEL, None)
         for task_id, title in options:
-            self.combo_goal.addItem(title, task_id)
+            self.combo_task.addItem(title, task_id)
         idx = 0
         if wanted is not None:
-            found = self.combo_goal.findData(wanted)
+            found = self.combo_task.findData(wanted)
             if found >= 0:
                 idx = found
             else:
                 self._filter_task_id = None
-        self.combo_goal.setCurrentIndex(idx)
-        self.combo_goal.blockSignals(False)
+        self.combo_task.setCurrentIndex(idx)
+        self.combo_task.blockSignals(False)
 
     def refresh(self) -> None:
         now = time.time()
@@ -579,7 +579,7 @@ class WeekRuntimePanel(QWidget):
         self.lbl_reset.setVisible(self.manager.runtime_log.load_reset)
         raw = slices_for_week(self.manager.runtime_log, self._week_start, now)
         all_slices = enrich_slices(self.state, raw)
-        self._sync_goal_combo(top_level_titles_from_slices(all_slices))
+        self._sync_task_combo(top_level_titles_from_slices(all_slices))
         slices = filter_slices_by_task(all_slices, self._filter_task_id)
         day_secs = day_seconds_for_week(slices, self._week_start)
         week_secs = seconds_from_slices(slices)

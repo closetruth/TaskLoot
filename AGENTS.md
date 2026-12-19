@@ -35,7 +35,7 @@ REM Run unit tests (stdlib unittest, offscreen UI regression included)
 ```
 
 - **Python 3.12 or 3.13** recommended. Python 3.14 **must** use `pygame-ce`, not the official `pygame` wheel (requirements.txt already pins `pygame-ce`).
-- Test suite lives in `tests/` (stdlib `unittest`, no deps). `tests/test_widget_smoke.py` runs offscreen (`QT_QPA_PLATFORM=offscreen`) and guards the "clicking the goal tree resizes the window" regression. Always run the suite after touching `src/models.py`, `src/task_manager.py`, `src/reward_system.py`, `src/storage.py`, `src/runtime_intervals.py`, `src/ui/slot_machine.py`, or widget geometry.
+- Test suite lives in `tests/` (stdlib `unittest`, no deps). `tests/test_widget_smoke.py` runs offscreen (`QT_QPA_PLATFORM=offscreen`) and guards the "clicking the task tree resizes the window" regression. Always run the suite after touching `src/models.py`, `src/task_manager.py`, `src/reward_system.py`, `src/storage.py`, `src/runtime_intervals.py`, `src/ui/slot_machine.py`, or widget geometry.
 
 ## Architecture
 
@@ -88,7 +88,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 | Module | Role |
 |--------|------|
 | `src/main.py` | `Application` class: wires everything — Qt app, tray, widget, input monitor, timers, dialogs |
-| `src/widget.py` | `FloatingWidget`: frameless topmost window, drag handles, global stats, roll bar/toast, right-click menu; delegates the goal tree to `GoalTreeArea` |
+| `src/widget.py` | `FloatingWidget`: frameless topmost window, drag handles, global stats, roll bar/toast, right-click menu; delegates the task tree to `TaskTreeArea` |
 | `src/task_manager.py` | `TaskManager`: task/subtask CRUD, focus/start/pause/decompose/delete; idle pause; feeds runtime intervals on tick |
 | `src/runtime_intervals.py` | Week-view interval log (open/close segments, week query, separate JSON file) |
 | `src/reward_system.py` | `maybe_roll(state)`, crit, `reshuffle_roll_params`, random 6–14 op cycles, `RollRuntime` migration |
@@ -105,19 +105,19 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 
 `src/ui/` holds reusable Qt widgets/dialogs/theme helpers; larger dialogs and formatters stay in `src/`.
 
-- `src/ui/goal_area.py` — `GoalTreeArea`: goal-tree region on the floating widget (scroll tree, selection/hover, detail panel, subtask actions).
-- `src/ui/goal_panel.py` — `GoalTreePanel` embedded in `TaskCard` inside the goal-management dialog.
-- `src/ui/goal_shared.py` — shared goal-tree construction/actions used by both the floating widget and task dialog.
-- `src/ui/task_tree.py` — `TreeRow`, action buttons, `TREE_QSS` / `GOAL_TREE_PANEL_QSS`.
-- `src/task_dialog.py` — Goal management dialog (includes week tab).
+- `src/ui/task_area.py` — `TaskTreeArea`: task-tree region on the floating widget (scroll tree, selection/hover, detail panel, subtask actions).
+- `src/ui/task_panel.py` — `TaskTreePanel` embedded in `TaskCard` inside the task-management dialog.
+- `src/ui/task_shared.py` — shared task-tree construction/actions used by both the floating widget and task dialog.
+- `src/ui/task_tree.py` — `TreeRow`, action buttons, `TREE_QSS` / `TASK_TREE_PANEL_QSS`.
+- `src/task_dialog.py` — Task management dialog (includes week tab).
 - `src/ui/week_runtime.py` — Week grid + legend in task dialog「本周」tab; top-level filter and day/week totals.
 - `src/inventory_dialog.py` — Inventory, chests, letters, music exchange (`assets/sounds/aim/` songs cost letters from their filename, or spend one song token), game entry buttons; gold speedup / instant / batch open.
 - `src/ui/open_chest.py` — animated single-chest opening dialog (pure presentation; results are committed before the dialog opens).
 - `src/ui/chest_summary.py` — Short result panel after instant / batch open (no per-chest animation).
 - `src/ui/roll_bar.py` — `EasedProgressBar` (258–342s cycle, one closed chest at 100%), `SegmentedRollBar`, chest drawing helpers.
 - `src/ui/odometer.py` / `src/currency_display.py` — top-bar count-up display.
-- `src/ui/slot_machine.py` — `SlotMachineDialog`: modal 3-reel bonus spin with four symbols 金 / 钻 / 点 / ♪. The 22-cell physical strip (金5 钻7 点7 ♪3) is visual only; three virtual strips (72/72/73 cells) decide real stop odds: triple 金 0.56%, 钻 0.013%, 点 7.45%, ♪ 2.51%. Payouts: 三同金 = base gold × random `[1.5, 4.0]`; 三同钻 = base diamond × `[0.3, 1.0]`; 三同点 = external swipe credits 5..20 (Zipf α=0.9, POST `http://127.0.0.1:8765/grant` to webpage-lock bridge); 三同♪ = 3 random song tokens; two-pair mini-rewards = gold base×0.2 / diamond base×0.05 / 1..10 points (Zipf α=0.9) / 1 token. `SlotPrizes` + `deliver_slot_prizes` apply inventory rewards and the external grant; `prize_decided` fires exactly once via `_finalize` on any close path. Near-miss only when the first two reels match (third reel slows/overshoots); high-frequency 点 gets strong suspense, rare ♪ light feedback. Triggers: goal completion (`goal_actions`), subtask claim (`main._on_subtask_claimed`), chest claim (`widget._on_chest_claimed`).
-- `src/goal_actions.py` — `try_complete_goal`, `try_delete_goal` with confirmation; goal completion launches the slot machine.
+- `src/ui/slot_machine.py` — `SlotMachineDialog`: modal 3-reel bonus spin with four symbols 金 / 钻 / 点 / ♪. The 22-cell physical strip (金5 钻7 点7 ♪3) is visual only; three virtual strips (72/72/73 cells) decide real stop odds: triple 金 0.56%, 钻 0.013%, 点 7.45%, ♪ 2.51%. Payouts: 三同金 = base gold × random `[1.5, 4.0]`; 三同钻 = base diamond × `[0.3, 1.0]`; 三同点 = external swipe credits 5..20 (Zipf α=0.9, POST `http://127.0.0.1:8765/grant` to webpage-lock bridge); 三同♪ = 3 random song tokens; two-pair mini-rewards = gold base×0.2 / diamond base×0.05 / 1..10 points (Zipf α=0.9) / 1 token. `SlotPrizes` + `deliver_slot_prizes` apply inventory rewards and the external grant; `prize_decided` fires exactly once via `_finalize` on any close path. Near-miss only when the first two reels match (third reel slows/overshoots); high-frequency 点 gets strong suspense, rare ♪ light feedback. Triggers: task completion (`task_actions`), subtask claim (`main._on_subtask_claimed`), chest claim (`widget._on_chest_claimed`).
+- `src/task_actions.py` — `try_complete_task`, `try_delete_task` with confirmation; task completion launches the slot machine.
 - `src/ui/confirm.py` — `ask_yes_no`: topmost styled confirm dialog.
 - `src/ui/qss.py` / `src/ui/styles.py` — module-level Qt stylesheets/theme constants (`WIDGET_STYLESHEET`, `DARK_BASE_QSS`, palette colors).
 - `src/ui/qt.py` — Qt helpers: center dialog on parent, section titles, HTML label width pinning.
@@ -126,7 +126,7 @@ Folder-style accounting: parent task `earned_*` / display totals sync from subta
 - `src/op_tracker.py` — sliding 60s window of op timestamps (in-memory only).
 - `src/active_time.py` — increments focused leaf or flat task `active_seconds` every 1s tick.
 - `src/power_monitor.py` — `should_count_time()`: false when display is off.
-- `src/sfx.py` — Qt Multimedia. Gold = `roll_gold.*`; diamond = `roll_diamond.*`; grid fill = `grid_full.*` then 8% overlay `ease/`; chest bag = `chest_get.*`; slot machine = `slot_spin_a/b/c.*` per-axis loops (`play_slot_spin` / `stop_slot_spin`) + `reel_stop.*` / `reel_tick.*` / `slot_win.*` / `near_miss*.*` / `suspense.*`; `op/` `ease/` `aim/` folders pick at random. Op tick / grid full / ease full only play when `TaskManager.will_count_operation()` is true (claim chest / complete goal are not gated). Defaults: `sound_op_chance=0.2`, `sound_grid_ease_chance=0.08` (legacy 0.4 / 0.25 migrate on load). Slot sounds regenerate via `tools/gen_slot_sounds.py`. `aim/` folder doubles as the song library: song price = letters in its filename (`_song_letter_counts`), playable free with a song token (`Inventory.song_tokens`, won from the slot machine).
+- `src/sfx.py` — Qt Multimedia. Gold = `roll_gold.*`; diamond = `roll_diamond.*`; grid fill = `grid_full.*` then 8% overlay `ease/`; chest bag = `chest_get.*`; slot machine = `slot_spin_a/b/c.*` per-axis loops (`play_slot_spin` / `stop_slot_spin`) + `reel_stop.*` / `reel_tick.*` / `slot_win.*` / `near_miss*.*` / `suspense.*`; `op/` `ease/` `aim/` folders pick at random. Op tick / grid full / ease full only play when `TaskManager.will_count_operation()` is true (claim chest / complete task are not gated). Defaults: `sound_op_chance=0.2`, `sound_grid_ease_chance=0.08` (legacy 0.4 / 0.25 migrate on load). Slot sounds regenerate via `tools/gen_slot_sounds.py`. `aim/` folder doubles as the song library: song price = letters in its filename (`_song_letter_counts`), playable free with a song token (`Inventory.song_tokens`, won from the slot machine).
 - `src/win_utils.py` — pin to all desktops (pyvda), startup registry. No-ops on non-Windows.
 
 ### Game subprocess protocol

@@ -20,18 +20,18 @@ from PySide6.QtWidgets import (
 )
 
 from .branding import window_title
-from .goal_actions import (
-    try_complete_goal,
+from .task_actions import (
+    try_complete_task,
     try_complete_subtask_group,
-    try_delete_goal,
+    try_delete_task,
 )
 from .models import AppState, Task, TaskStatus
 from .task_manager import TaskManager
 from .ui.confirm import ask_yes_no
-from .ui.goal_panel import GoalTreePanel
+from .ui.task_panel import TaskTreePanel
 from .ui.qt import make_divider, make_section_title
 from .ui.styles import DARK_BASE_QSS
-from .ui.task_tree import GOAL_TREE_PANEL_QSS, TREE_QSS
+from .ui.task_tree import TASK_TREE_PANEL_QSS, TREE_QSS
 from .text import format_duration
 from .ui.week_runtime import WeekRuntimePanel
 
@@ -81,7 +81,7 @@ QLabel#SectionTitle {
 }
 QLabel#Note { color: #9aa0b4; font-size: 12px; line-height: 1.4; }
 QLabel#EmptyHint { color: #6e7588; font-size: 13px; padding: 40px 20px; }
-""" + TREE_QSS + GOAL_TREE_PANEL_QSS
+""" + TREE_QSS + TASK_TREE_PANEL_QSS
 
 
 class TaskCard(QFrame):
@@ -103,7 +103,7 @@ class TaskCard(QFrame):
         self.state = state
         self.setObjectName("Card")
         self.setProperty("active", task.status == TaskStatus.ACTIVE)
-        self._tree_panel: Optional[GoalTreePanel] = None
+        self._tree_panel: Optional[TaskTreePanel] = None
         self._build()
         if selected_subtask_id:
             self.set_selected_subtask_id(selected_subtask_id)
@@ -128,7 +128,7 @@ class TaskCard(QFrame):
             note.setWordWrap(True)
             v.addWidget(note)
 
-        self._tree_panel = GoalTreePanel(
+        self._tree_panel = TaskTreePanel(
             self.task,
             self.manager,
             self.state,
@@ -185,7 +185,7 @@ class TaskDialog(QDialog):
 
     state_changed = Signal()
     subtask_claimed = Signal(str, object)  # (title, Reward)
-    goal_completed = Signal()
+    task_completed = Signal()
 
     def __init__(self, state: AppState, manager: TaskManager, parent=None):
         super().__init__(parent)
@@ -340,7 +340,7 @@ class TaskDialog(QDialog):
                     self.manager,
                     task_id,
                     extra,
-                    before_slot=self.goal_completed.emit,
+                    before_slot=self.task_completed.emit,
                 ):
                     self.refresh()
                     return
@@ -368,7 +368,7 @@ class TaskDialog(QDialog):
             was_done = sub.done
             reward = self.manager.complete_and_claim_subtask(task_id, extra)
             if not was_done and sub.done:
-                self.goal_completed.emit()
+                self.task_completed.emit()
             if reward is not None:
                 self.subtask_claimed.emit(sub.title, reward)
             self._emit_state_changed()
@@ -391,15 +391,15 @@ class TaskDialog(QDialog):
                         return
             self.manager.delete_subtask(task_id, extra)
         elif action == "delete":
-            if try_delete_goal(self, self.manager, task_id):
+            if try_delete_task(self, self.manager, task_id):
                 self._emit_state_changed()
             return
         elif action == "complete":
-            if try_complete_goal(
+            if try_complete_task(
                 self,
                 self.manager,
                 task_id,
-                before_slot=self.goal_completed.emit,
+                before_slot=self.task_completed.emit,
             ):
                 self._emit_state_changed()
             return

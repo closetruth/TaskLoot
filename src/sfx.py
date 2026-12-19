@@ -405,7 +405,7 @@ class SfxPlayer(QObject):
             return
         self._play_exclusive("chest", path)
 
-    def play_goal_complete(self) -> None:
+    def play_task_complete(self) -> None:
         if not self.capable():
             return
         path = self._pick_from("aim")

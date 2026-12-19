@@ -47,41 +47,41 @@ QWidget#SubtaskBlock[selected="true"] {
 QWidget#SubtaskBlock[focused="true"] {
     background-color: rgba(126, 180, 255, 0.06);
 }
-QWidget#GoalBlock[focused="true"] {
+QWidget#TaskBlock[focused="true"] {
     background-color: rgba(126, 180, 255, 0.04);
 }
-QWidget#GoalBlock {
+QWidget#TaskBlock {
     background-color: transparent;
     border: none;
     border-radius: 6px;
     margin: 3px 0;
     padding: 4px 6px;
 }
-QWidget#GoalBlock[hovered="true"] {
+QWidget#TaskBlock[hovered="true"] {
     background-color: rgba(255, 255, 255, 0.06);
 }
-QWidget#GoalBlock[selected="true"] {
+QWidget#TaskBlock[selected="true"] {
     border: 2px solid #7eb4ff;
     background-color: transparent;
 }
-QWidget#GoalRootRow,
-QFrame#GoalRootRow {
+QWidget#TaskRootRow,
+QFrame#TaskRootRow {
     background-color: transparent;
     border: none;
     border-radius: 3px;
 }
-QWidget#GoalRootRow:hover,
-QFrame#GoalRootRow:hover {
+QWidget#TaskRootRow:hover,
+QFrame#TaskRootRow:hover {
     background-color: rgba(255, 255, 255, 0.06);
 }
-QWidget#GoalRootRow[selected="true"],
-QFrame#GoalRootRow[selected="true"] {
+QWidget#TaskRootRow[selected="true"],
+QFrame#TaskRootRow[selected="true"] {
     background-color: transparent;
 }
-QWidget#GoalRootRow[current="true"],
-QFrame#GoalRootRow[current="true"],
-QWidget#GoalRootRow[paused="true"],
-QFrame#GoalRootRow[paused="true"] {
+QWidget#TaskRootRow[current="true"],
+QFrame#TaskRootRow[current="true"],
+QWidget#TaskRootRow[paused="true"],
+QFrame#TaskRootRow[paused="true"] {
     background-color: transparent;
     border: none;
 }
@@ -121,29 +121,29 @@ QPushButton#TreeActionBtn[primary="true"] {
 }
 """
 
-GOAL_TREE_PANEL_QSS = """
-QWidget#GoalDetailPanel {
+TASK_TREE_PANEL_QSS = """
+QWidget#TaskDetailPanel {
     background-color: rgba(0, 0, 0, 0.2);
     border: 1px solid #4a4e5c;
     border-radius: 6px;
     margin: 4px 0;
 }
-QLabel#GoalDetailTitle { font-size: 13px; font-weight: 700; color: #ffffff; }
-QLabel#GoalDetailStats { font-size: 12px; color: #e8ecf4; }
-QLabel#SubGoalList {
+QLabel#TaskDetailTitle { font-size: 13px; font-weight: 700; color: #ffffff; }
+QLabel#TaskDetailStats { font-size: 12px; color: #e8ecf4; }
+QLabel#SubtaskList {
     color: #ffffff;
     font-size: 13px;
     font-weight: 500;
     line-height: 1.35;
     background: transparent;
 }
-QLabel#SubGoalHint {
+QLabel#SubtaskHint {
     color: #f0c060;
     font-size: 12px;
     font-weight: 600;
     background: transparent;
 }
-QLineEdit#SubGoalInput {
+QLineEdit#SubtaskInput {
     background-color: #1a1b24;
     color: #d8dce8;
     border: 1px solid #3a3d4a;
@@ -169,7 +169,7 @@ QPushButton#SubAddBtn {
     color: #b8c8e8;
 }
 QPushButton#SubAddBtn:hover { background-color: #303448; }
-QPushButton#GoalPauseBtn, QPushButton#GoalResumeBtn {
+QPushButton#TaskPauseBtn, QPushButton#TaskResumeBtn {
     background-color: #252833;
     border: 1px solid #404558;
     color: #a8c4ff;
@@ -179,7 +179,7 @@ QPushButton#GoalPauseBtn, QPushButton#GoalResumeBtn {
     min-height: 22px;
     border-radius: 5px;
 }
-QPushButton#GoalPauseBtn:hover, QPushButton#GoalResumeBtn:hover {
+QPushButton#TaskPauseBtn:hover, QPushButton#TaskResumeBtn:hover {
     background-color: #303448;
     border-color: #5a6a90;
 }
@@ -217,12 +217,12 @@ def apply_subtask_block_ui(
     _apply_widget_properties(block, selected=selected, focused=focused)
 
 
-def apply_goal_block_hover(block: QWidget, *, hovered: bool) -> None:
+def apply_task_block_hover(block: QWidget, *, hovered: bool) -> None:
     """设置任务块悬停 QSS 属性。"""
     _apply_widget_properties(block, hovered=hovered)
 
 
-def apply_goal_block_ui(
+def apply_task_block_ui(
     block: QWidget,
     *,
     is_running: bool,
@@ -239,8 +239,8 @@ def apply_goal_block_ui(
     )
 
 
-def apply_goal_root_row_state(row: QWidget, *, is_running: bool) -> None:
-    """设置任务根行属性（块级高亮由 GoalBlock 承担，根行保持透明）。"""
+def apply_task_root_row_state(row: QWidget, *, is_running: bool) -> None:
+    """设置任务根行属性（块级高亮由 TaskBlock 承担，根行保持透明）。"""
     _apply_widget_properties(row, current=is_running, paused=not is_running)
 
 
@@ -397,7 +397,7 @@ def append_subtask_detail_actions(
             if callbacks.on_pause is not None:
                 btn = _make_detail_action_btn(
                     "暂停",
-                    object_name="GoalPauseBtn",
+                    object_name="TaskPauseBtn",
                     tooltip="暂停整个任务",
                 )
                 _connect_callback(btn, callbacks.on_pause)
@@ -405,7 +405,7 @@ def append_subtask_detail_actions(
         elif can_start and callbacks.on_focus is not None:
             btn = _make_detail_action_btn(
                 "开始运行",
-                object_name="GoalResumeBtn",
+                object_name="TaskResumeBtn",
                 tooltip="开始运行此子任务",
             )
             _connect_callback(btn, callbacks.on_focus)

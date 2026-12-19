@@ -1,6 +1,6 @@
 """主悬浮小部件：常驻桌面，显示操作数 / 奖励 / 开奖进度。
 
-任务树区域已拆到 ui.goal_area.GoalTreeArea；本文件负责窗口框架、
+任务树区域已拆到 ui.task_area.TaskTreeArea；本文件负责窗口框架、
 顶栏拖动、全局区、右键菜单与开奖 UI。
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ from .reward_system import roll_progress
 from .runtime_intervals import seconds_for_day
 from .storage import save_state
 from .task_manager import TaskManager
-from .ui.goal_area import GoalTreeArea
+from .ui.task_area import TaskTreeArea
 from .ui.odometer import RollingAmount
 from .ui.qt import make_section_title, set_label_html
 from .ui.roll_bar import (
@@ -156,7 +156,7 @@ class FloatingWidget(QWidget):
     subtask_claimed = Signal(str, object)  # (title, Reward)
     state_changed = Signal()
     ease_point_reached = Signal()
-    goal_completed = Signal()
+    task_completed = Signal()
     chest_bagged = Signal()  # 宝箱已写入背包
 
     def __init__(self, state: AppState, manager: TaskManager):
@@ -341,11 +341,11 @@ class FloatingWidget(QWidget):
         v.addWidget(divider)
 
         # --- 任务树区域（独立类） ---
-        self.goal_tree = GoalTreeArea(self.state, self.manager, parent=root)
-        self.goal_tree.subtask_claimed.connect(self.subtask_claimed)
-        self.goal_tree.goal_completed.connect(self.goal_completed)
-        self.goal_tree.state_changed.connect(self.state_changed)
-        v.addWidget(self.goal_tree, 1)
+        self.task_tree = TaskTreeArea(self.state, self.manager, parent=root)
+        self.task_tree.subtask_claimed.connect(self.subtask_claimed)
+        self.task_tree.task_completed.connect(self.task_completed)
+        self.task_tree.state_changed.connect(self.state_changed)
+        v.addWidget(self.task_tree, 1)
 
         # 按钮
         btns = QHBoxLayout()
@@ -522,7 +522,7 @@ class FloatingWidget(QWidget):
     def kick_currency_display(self) -> None:
         """背包已变时立刻开追（不要等鼠标松开后的 UI flush）。"""
         self._sync_currency_lanes()
-        self.goal_tree.kick_detail_currency()
+        self.task_tree.kick_detail_currency()
         if not hasattr(self, "today_done_lbl"):
             return
         self._paint_ops_and_reels()
@@ -535,7 +535,7 @@ class FloatingWidget(QWidget):
         gold, diamond = self._currency_targets()
         need = (
             not self._currency.caught_up(gold, diamond)
-            or self.goal_tree.detail_needs_tick()
+            or self.task_tree.detail_needs_tick()
         )
         if need:
             if not self._currency_timer.isActive():
@@ -563,7 +563,7 @@ class FloatingWidget(QWidget):
         self._currency_last_ts = now
         gold, diamond = self._currency_targets()
         still_global = self._currency.step(gold, diamond, dt)
-        still_detail = self.goal_tree.tick_detail_currency(dt)
+        still_detail = self.task_tree.tick_detail_currency(dt)
         self._paint_currency_reels_scrolling()
         if not still_global and not still_detail:
             self._currency_timer.stop()
@@ -603,7 +603,7 @@ class FloatingWidget(QWidget):
             ),
         )
 
-    def _running_goal_units(self) -> Optional[int]:
+    def _running_task_units(self) -> Optional[int]:
         """正在运行的任务：1 秒 = 1，约 10 次操作 = 1。无 ACTIVE 时返回 None。"""
         active = self.state.active_task()
         if active is None:
@@ -615,7 +615,7 @@ class FloatingWidget(QWidget):
             return int(sub.active_seconds) + int(sub.operations) // 10
         return int(active.active_seconds) + int(active.operations) // 10
 
-    def _ease_goal_key(self) -> Optional[str]:
+    def _ease_task_key(self) -> Optional[str]:
         """当前计入缓动条的任务/叶子，用于切任务时只加增量。"""
         active = self.state.active_task()
         if active is None:
@@ -677,8 +677,8 @@ class FloatingWidget(QWidget):
         progress, span = roll_progress(self.state)
         remaining = max(0, span - progress)
         near_full_steps = remaining if 0 < remaining <= 4 else 0
-        units = self._running_goal_units()
-        key = self._ease_goal_key()
+        units = self._running_task_units()
+        key = self._ease_task_key()
         if units is not None and key is not None:
             ec = self.state.ease_chests
             ec.note_running(units, key)
@@ -761,7 +761,7 @@ class FloatingWidget(QWidget):
                 self._flash_roll_bar()
 
         since = self.state.since_roll
-        self.goal_tree.refresh_stats(
+        self.task_tree.refresh_stats(
             since_gold=since.gold,
             since_diamond=since.diamond,
         )
@@ -782,7 +782,7 @@ class FloatingWidget(QWidget):
         self._update_roll_bar()
         self._paint_roll_history()
         since = self.state.since_roll
-        self.goal_tree.refresh(
+        self.task_tree.refresh(
             since_gold=since.gold,
             since_diamond=since.diamond,
         )
@@ -832,7 +832,7 @@ class FloatingWidget(QWidget):
             return
 
         since = self.state.since_roll
-        self.goal_tree.refresh_stats(
+        self.task_tree.refresh_stats(
             since_gold=since.gold,
             since_diamond=since.diamond,
         )

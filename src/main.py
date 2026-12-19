@@ -123,7 +123,7 @@ class Application(QObject):
         self.widget.subtask_claimed.connect(self._on_subtask_claimed)
         self.widget.state_changed.connect(self._on_widget_state_changed)
         self.widget.ease_point_reached.connect(self._on_ease_point_reached)
-        self.widget.goal_completed.connect(self._on_goal_completed)
+        self.widget.task_completed.connect(self._on_task_completed)
         self.widget.chest_bagged.connect(self._on_chest_bagged)
 
         # 桥接全局输入事件
@@ -355,8 +355,8 @@ class Application(QObject):
         if self.manager.will_count_operation():
             self.sfx.play_ease_full()
 
-    def _on_goal_completed(self) -> None:
-        self.sfx.play_goal_complete()
+    def _on_task_completed(self) -> None:
+        self.sfx.play_task_complete()
 
     def _on_subtask_claimed(self, title: str, reward: Reward) -> None:
         logger.info("领取子任务「%s」: gold=%.1f diamond=%.1f", title, reward.gold, reward.diamond)
@@ -399,7 +399,7 @@ class Application(QObject):
             self._task_dialog = TaskDialog(self.state, self.manager, parent=self.widget)
             self._task_dialog.state_changed.connect(self._on_widget_state_changed)
             self._task_dialog.subtask_claimed.connect(self._on_subtask_claimed)
-            self._task_dialog.goal_completed.connect(self._on_goal_completed)
+            self._task_dialog.task_completed.connect(self._on_task_completed)
         self._task_dialog.refresh()
         self._task_dialog.show()
         self._task_dialog.raise_()

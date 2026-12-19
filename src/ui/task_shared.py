@@ -21,13 +21,13 @@ from .task_tree import (
     TREE_INDENT_PX,
     SubtaskActionCallbacks,
     TreeRow,
-    apply_goal_root_row_state,
+    apply_task_root_row_state,
     apply_subtask_block_ui,
     build_subtask_action_buttons,
 )
-from ..text import format_goal_root_line_html, format_tree_node_html
+from ..text import format_task_root_line_html, format_tree_node_html
 
-SUBGOAL_INDENT_PX = TREE_INDENT_PX
+SUBTASK_INDENT_PX = TREE_INDENT_PX
 
 
 def completion_bonus_gold(state: AppState) -> float:
@@ -43,14 +43,14 @@ def subtree_has_unclaimed(sub: Subtask) -> bool:
     return False
 
 
-def goal_detail_actions_signature(task: Task, sub: Subtask | None) -> tuple:
+def task_detail_actions_signature(task: Task, sub: Subtask | None) -> tuple:
     if sub is None:
         has_unfocused_subs = bool(
             task.subtasks
             and task.status == TaskStatus.ACTIVE
             and task.current_subtask() is None
         )
-        return ("goal", task.id, task.status, has_unfocused_subs)
+        return ("task", task.id, task.status, has_unfocused_subs)
     leaves = list(sub.iter_leaves())
     return (
         "sub",
@@ -114,15 +114,15 @@ def make_fold_button(*, expanded: bool, on_click: Callable[[], None]) -> QPushBu
 
 def make_empty_subtasks_hint() -> QLabel:
     hint = QLabel("添加任务后开始累计奖励")
-    hint.setObjectName("SubGoalList")
+    hint.setObjectName("SubtaskList")
     hint.setWordWrap(True)
     hint.setContentsMargins(22, 0, 4, 0)
     return hint
 
 
-def make_goal_block() -> tuple[QWidget, QVBoxLayout]:
+def make_task_block() -> tuple[QWidget, QVBoxLayout]:
     block = QWidget()
-    block.setObjectName("GoalBlock")
+    block.setObjectName("TaskBlock")
     block.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Preferred)
     layout = QVBoxLayout(block)
     layout.setContentsMargins(0, 0, 0, 0)
@@ -150,13 +150,13 @@ def wrap_indented_subtask_row(
     indent_wrap = QWidget()
     indent_wrap.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Preferred)
     indent_lay = QHBoxLayout(indent_wrap)
-    indent_lay.setContentsMargins(depth * SUBGOAL_INDENT_PX, 0, 0, 0)
+    indent_lay.setContentsMargins(depth * SUBTASK_INDENT_PX, 0, 0, 0)
     indent_lay.setSpacing(0)
     indent_lay.addWidget(sub_block)
     return sub_block, indent_wrap
 
 
-def make_goal_root_row(
+def make_task_root_row(
     task: Task,
     *,
     selected: bool,
@@ -167,10 +167,10 @@ def make_goal_root_row(
 ) -> tuple[TreeRow, QLabel]:
     is_running = task.status == TaskStatus.ACTIVE
     row = TreeRow()
-    row.setObjectName("GoalRootRow")
+    row.setObjectName("TaskRootRow")
     row.setCursor(Qt.PointingHandCursor)
     row.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-    apply_goal_root_row_state(row, is_running=is_running)
+    apply_task_root_row_state(row, is_running=is_running)
     row.set_row_selected(selected)
 
     row_lay = QHBoxLayout(row)
@@ -185,7 +185,7 @@ def make_goal_root_row(
         )
 
     line = QLabel(
-        format_goal_root_line_html(
+        format_task_root_line_html(
             task,
             selected=selected,
             is_running=is_running,
@@ -249,7 +249,7 @@ def make_tree_node_row(
             show_stats=selected or is_current,
         )
     )
-    line.setObjectName("SubGoalList")
+    line.setObjectName("SubtaskList")
     line.setWordWrap(False)
     line.setTextFormat(Qt.RichText)
     line.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Preferred)

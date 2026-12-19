@@ -28,21 +28,21 @@ from PySide6.QtWidgets import (
 )
 
 from ..currency_display import CurrencyDisplay
-from ..goal_actions import (
-    try_complete_goal,
+from ..task_actions import (
+    try_complete_task,
     try_complete_subtask_group,
-    try_delete_goal,
+    try_delete_task,
 )
 from ..models import AppState, Subtask, Task, TaskStatus
 from ..storage import save_state
 from ..task_manager import TaskManager
 from .confirm import ask_yes_no
-from .goal_shared import (
+from .task_shared import (
     completion_bonus_gold,
-    goal_detail_actions_signature,
+    task_detail_actions_signature,
     make_empty_subtasks_hint,
-    make_goal_block,
-    make_goal_root_row,
+    make_task_block,
+    make_task_root_row,
     make_tree_node_row,
     prompt_decompose_titles,
     subtree_has_unclaimed,
@@ -62,25 +62,25 @@ from .task_tree import (
     SubtaskActionCallbacks,
     TreeRow,
     append_subtask_detail_actions,
-    apply_goal_block_hover,
-    apply_goal_block_ui,
+    apply_task_block_hover,
+    apply_task_block_ui,
     apply_subtask_block_ui,
 )
 from ..text import (
-    format_goal_ops_html,
-    format_goal_root_line_html,
-    format_subgoals_focus_hint_html,
+    format_task_ops_html,
+    format_task_root_line_html,
+    format_subtasks_focus_hint_html,
     format_tree_detail_html,
     format_tree_node_html,
 )
 
 
-class GoalTreeArea(QWidget):
+class TaskTreeArea(QWidget):
     """任务树：顶层任务列表 + 子任务目录 + 详情面板 + 子任务操作。"""
 
     state_changed = Signal()
     subtask_claimed = Signal(str, object)  # (title, Reward)
-    goal_completed = Signal()
+    task_completed = Signal()
 
     def __init__(
         self,
@@ -92,19 +92,19 @@ class GoalTreeArea(QWidget):
         self.state = state
         self.manager = manager
 
-        self._subgoal_structure_sig: tuple | None = None
-        self._subgoal_line_labels: dict[str, QLabel] = {}
+        self._subtask_structure_sig: tuple | None = None
+        self._subtask_line_labels: dict[str, QLabel] = {}
         self._tree_row_widgets: dict[str, TreeRow] = {}
         self._subtask_blocks: dict[str, QWidget] = {}
-        self._goal_root_rows: dict[str, TreeRow] = {}
-        self._goal_root_lines: dict[str, QLabel] = {}
-        self._goal_blocks: dict[str, QWidget] = {}
-        self._expanded_goal_ids: set[str] = set()
+        self._task_root_rows: dict[str, TreeRow] = {}
+        self._task_root_lines: dict[str, QLabel] = {}
+        self._task_blocks: dict[str, QWidget] = {}
+        self._expanded_task_ids: set[str] = set()
         self._sub_add_parent_id: Optional[str] = None
         self._selected_task_id: str = ""
         self._selected_subtask_id: str = ""
-        self._goal_detail_actions_sig: tuple | None = None
-        self._hovered_goal_id: str = ""
+        self._task_detail_actions_sig: tuple | None = None
+        self._hovered_task_id: str = ""
         self._state_sync_pending = False
         self._local_refresh_pending = False
         self._geometry_sync_pending = False
@@ -135,120 +135,120 @@ class GoalTreeArea(QWidget):
         tree_lay.setSpacing(6)
         tree_lay.addWidget(make_section_title("任务"))
 
-        self.subgoals_scroll = QScrollArea()
-        self.subgoals_scroll.setObjectName("SubGoalScroll")
-        self.subgoals_scroll.setFrameShape(QFrame.NoFrame)
-        self.subgoals_scroll.setWidgetResizable(False)
+        self.subtasks_scroll = QScrollArea()
+        self.subtasks_scroll.setObjectName("SubtaskScroll")
+        self.subtasks_scroll.setFrameShape(QFrame.NoFrame)
+        self.subtasks_scroll.setWidgetResizable(False)
         # 最小高度保持在窗口 600 预算内，避免固定部分(顶栏+全局+按钮)把窗口顶高
-        self.subgoals_scroll.setMinimumHeight(160)
-        self.subgoals_scroll.setSizePolicy(
+        self.subtasks_scroll.setMinimumHeight(160)
+        self.subtasks_scroll.setSizePolicy(
             QSizePolicy.Expanding,
             QSizePolicy.Expanding,
         )
-        self.subgoals_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.subgoals_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.subgoals_container = QWidget()
-        self.subgoals_container.setObjectName("SubGoalContainer")
-        self.subgoals_container.setAutoFillBackground(True)
-        self.subgoals_scroll.viewport().setObjectName("SubGoalViewport")
-        self.subgoals_scroll.viewport().setAutoFillBackground(True)
-        self.subgoals_layout = QVBoxLayout(self.subgoals_container)
-        self.subgoals_layout.setContentsMargins(0, 0, 0, 0)
-        self.subgoals_layout.setSpacing(2)
-        self.subgoals_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.subtasks_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.subtasks_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.subtasks_container = QWidget()
+        self.subtasks_container.setObjectName("SubtaskContainer")
+        self.subtasks_container.setAutoFillBackground(True)
+        self.subtasks_scroll.viewport().setObjectName("SubtaskViewport")
+        self.subtasks_scroll.viewport().setAutoFillBackground(True)
+        self.subtasks_layout = QVBoxLayout(self.subtasks_container)
+        self.subtasks_layout.setContentsMargins(0, 0, 0, 0)
+        self.subtasks_layout.setSpacing(2)
+        self.subtasks_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
-        self.subgoals_hbar = QScrollBar(Qt.Orientation.Horizontal)
-        self.subgoals_hbar.setObjectName("SubGoalHBar")
-        self.subgoals_hbar.setCursor(Qt.PointingHandCursor)
-        self.subgoals_hbar.setAttribute(Qt.WA_Hover, True)
-        self.subgoals_hbar.setAutoFillBackground(True)
-        self.subgoals_hbar.installEventFilter(self)
-        self.subgoals_hbar.hide()
-        self.subgoals_vbar = self.subgoals_scroll.verticalScrollBar()
-        self.subgoals_vbar.setAttribute(Qt.WA_Hover, True)
-        self.subgoals_vbar.setAutoFillBackground(True)
-        self.subgoals_vbar.installEventFilter(self)
-        inner_hbar = self.subgoals_scroll.horizontalScrollBar()
-        inner_hbar.rangeChanged.connect(self._sync_subgoals_hbar)
-        inner_hbar.valueChanged.connect(self._on_subgoals_inner_hscroll)
-        self.subgoals_hbar.valueChanged.connect(self._on_subgoals_outer_hscroll)
+        self.subtasks_hbar = QScrollBar(Qt.Orientation.Horizontal)
+        self.subtasks_hbar.setObjectName("SubtaskHBar")
+        self.subtasks_hbar.setCursor(Qt.PointingHandCursor)
+        self.subtasks_hbar.setAttribute(Qt.WA_Hover, True)
+        self.subtasks_hbar.setAutoFillBackground(True)
+        self.subtasks_hbar.installEventFilter(self)
+        self.subtasks_hbar.hide()
+        self.subtasks_vbar = self.subtasks_scroll.verticalScrollBar()
+        self.subtasks_vbar.setAttribute(Qt.WA_Hover, True)
+        self.subtasks_vbar.setAutoFillBackground(True)
+        self.subtasks_vbar.installEventFilter(self)
+        inner_hbar = self.subtasks_scroll.horizontalScrollBar()
+        inner_hbar.rangeChanged.connect(self._sync_subtasks_hbar)
+        inner_hbar.valueChanged.connect(self._on_subtasks_inner_hscroll)
+        self.subtasks_hbar.valueChanged.connect(self._on_subtasks_outer_hscroll)
 
-        self.subgoals_scroll.viewport().installEventFilter(self)
-        self.subgoals_scroll.setWidget(self.subgoals_container)
-        tree_lay.addWidget(self.subgoals_scroll, 1)
-        tree_lay.addWidget(self.subgoals_hbar)
+        self.subtasks_scroll.viewport().installEventFilter(self)
+        self.subtasks_scroll.setWidget(self.subtasks_container)
+        tree_lay.addWidget(self.subtasks_scroll, 1)
+        tree_lay.addWidget(self.subtasks_hbar)
 
-        self.subgoals_hint = QLabel("")
-        self.subgoals_hint.setObjectName("SubGoalHint")
-        self.subgoals_hint.setWordWrap(True)
-        self.subgoals_hint.hide()
-        tree_lay.addWidget(self.subgoals_hint)
+        self.subtasks_hint = QLabel("")
+        self.subtasks_hint.setObjectName("SubtaskHint")
+        self.subtasks_hint.setWordWrap(True)
+        self.subtasks_hint.hide()
+        tree_lay.addWidget(self.subtasks_hint)
 
-        self.subgoals_empty = QLabel("还没有任务")
-        self.subgoals_empty.setObjectName("SubGoalList")
-        self.subgoals_empty.setWordWrap(True)
-        tree_lay.addWidget(self.subgoals_empty)
+        self.subtasks_empty = QLabel("还没有任务")
+        self.subtasks_empty.setObjectName("SubtaskList")
+        self.subtasks_empty.setWordWrap(True)
+        tree_lay.addWidget(self.subtasks_empty)
 
-        self.subgoal_actions = QWidget()
-        self.subgoal_actions.setObjectName("SubGoalActions")
-        self.subgoal_actions.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-        actions_layout = QVBoxLayout(self.subgoal_actions)
+        self.subtask_actions = QWidget()
+        self.subtask_actions.setObjectName("SubtaskActions")
+        self.subtask_actions.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        actions_layout = QVBoxLayout(self.subtask_actions)
         actions_layout.setContentsMargins(0, 0, 0, 0)
         actions_layout.setSpacing(4)
 
-        self.subgoal_add_title = make_section_title("添加子任务")
-        self.subgoal_add_title.setWordWrap(False)
-        actions_layout.addWidget(self.subgoal_add_title)
+        self.subtask_add_title = make_section_title("添加子任务")
+        self.subtask_add_title.setWordWrap(False)
+        actions_layout.addWidget(self.subtask_add_title)
 
         add_sub_row = QHBoxLayout()
         add_sub_row.setSpacing(4)
-        self.subgoal_input = QLineEdit()
-        self.subgoal_input.setObjectName("SubGoalInput")
-        self.subgoal_input.setPlaceholderText("子任务标题…")
-        self.subgoal_input.returnPressed.connect(self._on_add_subgoal)
-        add_sub_row.addWidget(self.subgoal_input, 1)
+        self.subtask_input = QLineEdit()
+        self.subtask_input.setObjectName("SubtaskInput")
+        self.subtask_input.setPlaceholderText("子任务标题…")
+        self.subtask_input.returnPressed.connect(self._on_add_subtask)
+        add_sub_row.addWidget(self.subtask_input, 1)
         default_min = max(
             1, int(self.state.settings.get("subtask_default_target_minutes", 10)),
         )
-        self.subgoal_min_spin = QSpinBox()
-        self.subgoal_min_spin.setObjectName("SubtaskMinSpin")
-        self.subgoal_min_spin.setRange(1, 999)
-        self.subgoal_min_spin.setValue(default_min)
-        self.subgoal_min_spin.setPrefix("最少 ")
-        self.subgoal_min_spin.setSuffix(" 分")
-        self.subgoal_min_spin.setToolTip("新任务需运行的最短时间（达标后可完成领奖）")
-        self.subgoal_min_spin.setFixedWidth(96)
-        self.subgoal_min_spin.valueChanged.connect(self._on_subtask_min_changed)
-        add_sub_row.addWidget(self.subgoal_min_spin)
+        self.subtask_min_spin = QSpinBox()
+        self.subtask_min_spin.setObjectName("SubtaskMinSpin")
+        self.subtask_min_spin.setRange(1, 999)
+        self.subtask_min_spin.setValue(default_min)
+        self.subtask_min_spin.setPrefix("最少 ")
+        self.subtask_min_spin.setSuffix(" 分")
+        self.subtask_min_spin.setToolTip("新任务需运行的最短时间（达标后可完成领奖）")
+        self.subtask_min_spin.setFixedWidth(96)
+        self.subtask_min_spin.valueChanged.connect(self._on_subtask_min_changed)
+        add_sub_row.addWidget(self.subtask_min_spin)
         self.sub_add_btn = QPushButton("添加")
         self.sub_add_btn.setObjectName("SubAddBtn")
         self.sub_add_btn.setCursor(Qt.PointingHandCursor)
-        self.sub_add_btn.clicked.connect(self._on_add_subgoal)
+        self.sub_add_btn.clicked.connect(self._on_add_subtask)
         add_sub_row.addWidget(self.sub_add_btn)
         self.add_sub_row = QWidget()
         self.add_sub_row.setLayout(add_sub_row)
         actions_layout.addWidget(self.add_sub_row)
 
-        self.goal_detail_panel = QWidget()
-        self.goal_detail_panel.setObjectName("GoalDetailPanel")
+        self.task_detail_panel = QWidget()
+        self.task_detail_panel.setObjectName("TaskDetailPanel")
         # 面板内容随选中变化；忽略其垂直尺寸贡献，让外层布局分配面板高度，
         # 否则点击任务树后详情面板的最小高度会把整个悬浮窗顶高
-        self.goal_detail_panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
-        detail_lay = QVBoxLayout(self.goal_detail_panel)
+        self.task_detail_panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
+        detail_lay = QVBoxLayout(self.task_detail_panel)
         detail_lay.setContentsMargins(8, 6, 8, 6)
         detail_lay.setSpacing(4)
 
-        self.goal_detail_title = QLabel("")
-        self.goal_detail_title.setObjectName("GoalDetailTitle")
-        self.goal_detail_title.setWordWrap(True)
-        detail_lay.addWidget(self.goal_detail_title)
+        self.task_detail_title = QLabel("")
+        self.task_detail_title.setObjectName("TaskDetailTitle")
+        self.task_detail_title.setWordWrap(True)
+        detail_lay.addWidget(self.task_detail_title)
 
         currency_row = QHBoxLayout()
         currency_row.setContentsMargins(0, 0, 0, 0)
         currency_row.setSpacing(6)
-        self.goal_detail_ops = QLabel("")
-        self.goal_detail_ops.setObjectName("GoalDetailStats")
-        self.goal_detail_ops.setTextFormat(Qt.RichText)
+        self.task_detail_ops = QLabel("")
+        self.task_detail_ops.setObjectName("TaskDetailStats")
+        self.task_detail_ops.setTextFormat(Qt.RichText)
         gold_cap = QLabel("金")
         gold_cap.setObjectName("GlobalCap")
         gold_cap.setStyleSheet("color: #f5c842; font-weight: 700; font-size: 13px;")
@@ -257,43 +257,43 @@ class GoalTreeArea(QWidget):
         diam_cap.setObjectName("GlobalCap")
         diam_cap.setStyleSheet("color: #5ec8f2; font-weight: 700; font-size: 13px;")
         self.detail_diamond_reel = RollingAmount("#5ec8f2")
-        currency_row.addWidget(self.goal_detail_ops)
+        currency_row.addWidget(self.task_detail_ops)
         currency_row.addWidget(gold_cap)
         currency_row.addWidget(self.detail_gold_reel)
         currency_row.addWidget(diam_cap)
         currency_row.addWidget(self.detail_diamond_reel)
         currency_row.addStretch(1)
-        self.goal_detail_currency_row = QWidget()
-        self.goal_detail_currency_row.setLayout(currency_row)
-        detail_lay.addWidget(self.goal_detail_currency_row)
+        self.task_detail_currency_row = QWidget()
+        self.task_detail_currency_row.setLayout(currency_row)
+        detail_lay.addWidget(self.task_detail_currency_row)
 
-        self.goal_detail_stats = QLabel("")
-        self.goal_detail_stats.setObjectName("GoalDetailStats")
-        self.goal_detail_stats.setWordWrap(True)
-        self.goal_detail_stats.setTextFormat(Qt.RichText)
-        detail_lay.addWidget(self.goal_detail_stats)
+        self.task_detail_stats = QLabel("")
+        self.task_detail_stats.setObjectName("TaskDetailStats")
+        self.task_detail_stats.setWordWrap(True)
+        self.task_detail_stats.setTextFormat(Qt.RichText)
+        detail_lay.addWidget(self.task_detail_stats)
 
-        self.goal_detail_btn_row = QWidget()
-        self.goal_detail_btn_row.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-        self.goal_detail_btn_lay = QHBoxLayout(self.goal_detail_btn_row)
-        self.goal_detail_btn_lay.setContentsMargins(0, 0, 0, 0)
-        self.goal_detail_btn_lay.setSpacing(6)
-        detail_lay.addWidget(self.goal_detail_btn_row)
+        self.task_detail_btn_row = QWidget()
+        self.task_detail_btn_row.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.task_detail_btn_lay = QHBoxLayout(self.task_detail_btn_row)
+        self.task_detail_btn_lay.setContentsMargins(0, 0, 0, 0)
+        self.task_detail_btn_lay.setSpacing(6)
+        detail_lay.addWidget(self.task_detail_btn_row)
 
-        self.goal_detail_panel.hide()
+        self.task_detail_panel.hide()
 
         v.addWidget(self.task_tree_section, 1)
 
-        self.subgoal_actions.hide()
-        v.addWidget(self.subgoal_actions)
-        v.addWidget(self.goal_detail_panel)
+        self.subtask_actions.hide()
+        v.addWidget(self.subtask_actions)
+        v.addWidget(self.task_detail_panel)
 
-        self.goal_add_btn = QPushButton("新建顶层任务")
-        self.goal_add_btn.setObjectName("GoalAddBtn")
-        self.goal_add_btn.setCursor(Qt.PointingHandCursor)
-        self.goal_add_btn.setToolTip("创建与当前列表并列的新任务（非子任务）")
-        self.goal_add_btn.clicked.connect(self._on_add_goal)
-        v.addWidget(self.goal_add_btn)
+        self.task_add_btn = QPushButton("新建顶层任务")
+        self.task_add_btn.setObjectName("TaskAddBtn")
+        self.task_add_btn.setCursor(Qt.PointingHandCursor)
+        self.task_add_btn.setToolTip("创建与当前列表并列的新任务（非子任务）")
+        self.task_add_btn.clicked.connect(self._on_add_task)
+        v.addWidget(self.task_add_btn)
 
     def refresh(
         self,
@@ -323,62 +323,62 @@ class GoalTreeArea(QWidget):
             allow_action_rebuild=False,
         )
 
-    def _sync_subgoals_hbar(self, *_args) -> None:
-        if not hasattr(self, "subgoals_hbar"):
+    def _sync_subtasks_hbar(self, *_args) -> None:
+        if not hasattr(self, "subtasks_hbar"):
             return
-        inner = self.subgoals_scroll.horizontalScrollBar()
+        inner = self.subtasks_scroll.horizontalScrollBar()
         need_hbar = (
-            self.subgoals_scroll.isVisible() and inner.maximum() > 0
+            self.subtasks_scroll.isVisible() and inner.maximum() > 0
         )
-        self.subgoals_hbar.blockSignals(True)
-        self.subgoals_hbar.setRange(inner.minimum(), inner.maximum())
-        self.subgoals_hbar.setPageStep(max(inner.pageStep(), 1))
-        self.subgoals_hbar.setSingleStep(max(inner.singleStep(), 1))
-        self.subgoals_hbar.setValue(inner.value())
-        self.subgoals_hbar.blockSignals(False)
+        self.subtasks_hbar.blockSignals(True)
+        self.subtasks_hbar.setRange(inner.minimum(), inner.maximum())
+        self.subtasks_hbar.setPageStep(max(inner.pageStep(), 1))
+        self.subtasks_hbar.setSingleStep(max(inner.singleStep(), 1))
+        self.subtasks_hbar.setValue(inner.value())
+        self.subtasks_hbar.blockSignals(False)
         # 仅在需要横向滚动时显示，避免显隐抖动触发视口 Resize 死循环
-        if self.subgoals_hbar.isVisible() != need_hbar:
-            self.subgoals_hbar.setVisible(need_hbar)
-        self.subgoals_hbar.setEnabled(need_hbar)
+        if self.subtasks_hbar.isVisible() != need_hbar:
+            self.subtasks_hbar.setVisible(need_hbar)
+        self.subtasks_hbar.setEnabled(need_hbar)
 
-    def _on_subgoals_inner_hscroll(self, value: int) -> None:
-        if self.subgoals_hbar.value() != value:
-            self.subgoals_hbar.blockSignals(True)
-            self.subgoals_hbar.setValue(value)
-            self.subgoals_hbar.blockSignals(False)
+    def _on_subtasks_inner_hscroll(self, value: int) -> None:
+        if self.subtasks_hbar.value() != value:
+            self.subtasks_hbar.blockSignals(True)
+            self.subtasks_hbar.setValue(value)
+            self.subtasks_hbar.blockSignals(False)
 
-    def _on_subgoals_outer_hscroll(self, value: int) -> None:
-        inner = self.subgoals_scroll.horizontalScrollBar()
+    def _on_subtasks_outer_hscroll(self, value: int) -> None:
+        inner = self.subtasks_scroll.horizontalScrollBar()
         if inner.value() != value:
             inner.setValue(value)
 
-    def _widget_goals(self) -> list[Task]:
-        goals = [
+    def _widget_tasks(self) -> list[Task]:
+        tasks = [
             t
             for t in self.state.tasks
             if t.status in (TaskStatus.ACTIVE, TaskStatus.PAUSED)
         ]
-        return sorted(goals, key=lambda t: float(t.created_at or 0), reverse=True)
+        return sorted(tasks, key=lambda t: float(t.created_at or 0), reverse=True)
 
     @staticmethod
     def _sub_line_key(task_id: str, sub_id: str) -> str:
         return f"{task_id}:{sub_id}"
 
-    def _sync_expanded_goals(self, active: Task | None) -> None:
-        valid = {t.id for t in self._widget_goals()}
-        self._expanded_goal_ids &= valid
+    def _sync_expanded_tasks(self, active: Task | None) -> None:
+        valid = {t.id for t in self._widget_tasks()}
+        self._expanded_task_ids &= valid
 
-    def _is_goal_expanded(self, task_id: str) -> bool:
-        return task_id in self._expanded_goal_ids
+    def _is_task_expanded(self, task_id: str) -> bool:
+        return task_id in self._expanded_task_ids
 
     def _reveal_subtask_path(self, task_id: str, subtask_id: str) -> None:
         """展开顶层任务并展开到子项的路径（不全树展开）。"""
-        self._expanded_goal_ids.add(task_id)
+        self._expanded_task_ids.add(task_id)
         self.manager.expand_subtask_path(task_id, subtask_id)
 
     def _request_state_sync(self) -> None:
         """延迟到点击处理结束后再存档+刷新，避免销毁当前按钮导致卡死。"""
-        self._goal_detail_actions_sig = None
+        self._task_detail_actions_sig = None
         if self._state_sync_pending:
             return
         self._state_sync_pending = True
@@ -399,15 +399,15 @@ class GoalTreeArea(QWidget):
         self._local_refresh_pending = False
         self.refresh()
 
-    def _measure_subgoals_content_size(self) -> tuple[int, int]:
+    def _measure_subtasks_content_size(self) -> tuple[int, int]:
         """按子控件 sizeHint 累加，避免布局未激活时 minimumSize 变成 1px 把树裁没。"""
-        self.subgoals_layout.activate()
-        spacing = max(self.subgoals_layout.spacing(), 0)
+        self.subtasks_layout.activate()
+        spacing = max(self.subtasks_layout.spacing(), 0)
         total_w = 1
         total_h = 0
         counted = 0
-        for i in range(self.subgoals_layout.count()):
-            item = self.subgoals_layout.itemAt(i)
+        for i in range(self.subtasks_layout.count()):
+            item = self.subtasks_layout.itemAt(i)
             if item is None:
                 continue
             widget = item.widget()
@@ -428,7 +428,7 @@ class GoalTreeArea(QWidget):
             total_h += spacing * max(0, counted - 1)
         else:
             total_h = 1
-        row_floor = 22 * max(len(self._goal_blocks) + len(self._tree_row_widgets), 0)
+        row_floor = 22 * max(len(self._task_blocks) + len(self._tree_row_widgets), 0)
         return total_w, max(total_h, row_floor, 1)
 
     def _request_geometry_sync(self) -> None:
@@ -440,59 +440,59 @@ class GoalTreeArea(QWidget):
 
     def _flush_geometry_sync(self) -> None:
         self._geometry_sync_pending = False
-        self._sync_subgoals_container_geometry()
+        self._sync_subtasks_container_geometry()
 
-    def _sync_subgoals_container_geometry(self) -> None:
+    def _sync_subtasks_container_geometry(self) -> None:
         """按内容实际宽度撑开容器，超出时出现横向/纵向滚动条。"""
         if self._geometry_syncing:
             return
-        if not self.subgoals_scroll.isVisible():
-            self.subgoals_hbar.hide()
+        if not self.subtasks_scroll.isVisible():
+            self.subtasks_hbar.hide()
             return
         self._geometry_syncing = True
         try:
-            content_w, content_h = self._measure_subgoals_content_size()
-            viewport = self.subgoals_scroll.viewport()
+            content_w, content_h = self._measure_subtasks_content_size()
+            viewport = self.subtasks_scroll.viewport()
             vw = max(viewport.width(), 1)
             w = max(content_w, vw)
             h = max(content_h, 1)
             if (
-                self.subgoals_container.width() != w
-                or self.subgoals_container.height() != h
+                self.subtasks_container.width() != w
+                or self.subtasks_container.height() != h
             ):
-                self.subgoals_container.resize(w, h)
-            self._sync_subgoals_hbar()
+                self.subtasks_container.resize(w, h)
+            self._sync_subtasks_hbar()
         finally:
             self._geometry_syncing = False
 
-    def _goal_id_for_widget(self, widget: QWidget) -> str:
-        for task_id, block in self._goal_blocks.items():
+    def _task_id_for_widget(self, widget: QWidget) -> str:
+        for task_id, block in self._task_blocks.items():
             if widget is block or block.isAncestorOf(widget):
                 return task_id
         return ""
 
-    def _apply_goal_hover_ui(self) -> None:
-        for task_id, block in self._goal_blocks.items():
-            apply_goal_block_hover(
+    def _apply_task_hover_ui(self) -> None:
+        for task_id, block in self._task_blocks.items():
+            apply_task_block_hover(
                 block,
-                hovered=task_id == self._hovered_goal_id,
+                hovered=task_id == self._hovered_task_id,
             )
 
-    def _sync_goal_block_hover(self) -> None:
+    def _sync_task_block_hover(self) -> None:
         pos = QCursor.pos()
         hovered_id = ""
-        for task_id, block in self._goal_blocks.items():
+        for task_id, block in self._task_blocks.items():
             if not block.isVisible():
                 continue
             if block.rect().contains(block.mapFromGlobal(pos)):
                 hovered_id = task_id
                 break
-        if hovered_id != self._hovered_goal_id:
-            self._hovered_goal_id = hovered_id
-            self._apply_goal_hover_ui()
+        if hovered_id != self._hovered_task_id:
+            self._hovered_task_id = hovered_id
+            self._apply_task_hover_ui()
 
-    def _install_goal_hover_filters(self, block: QWidget) -> None:
-        # 只装在 GoalBlock 上，不要递归装到每个子控件（否则悬停事件风暴会卡死）
+    def _install_task_hover_filters(self, block: QWidget) -> None:
+        # 只装在 TaskBlock 上，不要递归装到每个子控件（否则悬停事件风暴会卡死）
         block.setAttribute(Qt.WA_Hover, True)
         block.installEventFilter(self)
 
@@ -508,7 +508,7 @@ class GoalTreeArea(QWidget):
         )
 
     def _scrollbar_handle_tooltip(self, bar: QScrollBar) -> str:
-        if bar is self.subgoals_hbar:
+        if bar is self.subtasks_hbar:
             return "左右拖动查看完整标题"
         return "上下滚动任务列表"
 
@@ -530,22 +530,22 @@ class GoalTreeArea(QWidget):
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if isinstance(obj, QWidget):
-            task_id = self._goal_id_for_widget(obj)
+            task_id = self._task_id_for_widget(obj)
             if task_id:
                 if event.type() in (
                     QEvent.Type.Enter,
                     QEvent.Type.HoverEnter,
                 ):
-                    if self._hovered_goal_id != task_id:
-                        self._hovered_goal_id = task_id
-                        self._apply_goal_hover_ui()
+                    if self._hovered_task_id != task_id:
+                        self._hovered_task_id = task_id
+                        self._apply_task_hover_ui()
                 elif event.type() in (
                     QEvent.Type.Leave,
                     QEvent.Type.HoverLeave,
                 ):
-                    QTimer.singleShot(0, self._sync_goal_block_hover)
-        hbar = getattr(self, "subgoals_hbar", None)
-        vbar = getattr(self, "subgoals_vbar", None)
+                    QTimer.singleShot(0, self._sync_task_block_hover)
+        hbar = getattr(self, "subtasks_hbar", None)
+        vbar = getattr(self, "subtasks_vbar", None)
         if hbar is not None and vbar is not None and obj in (hbar, vbar):
             if event.type() == QEvent.Type.ToolTip:
                 if isinstance(event, QHelpEvent):
@@ -553,7 +553,7 @@ class GoalTreeArea(QWidget):
             elif event.type() == QEvent.Type.Leave:
                 QToolTip.hideText()
         if (
-            obj is self.subgoals_scroll.viewport()
+            obj is self.subtasks_scroll.viewport()
             and event.type() == QEvent.Type.Resize
         ):
             self._request_geometry_sync()
@@ -561,7 +561,7 @@ class GoalTreeArea(QWidget):
 
     def _apply_tree_selection_chrome(self) -> None:
         """选中/聚焦描边（不更新文本，开销低）。"""
-        for task_id, row in self._goal_root_rows.items():
+        for task_id, row in self._task_root_rows.items():
             row.set_row_selected(
                 task_id == self._selected_task_id and not self._selected_subtask_id
             )
@@ -595,36 +595,36 @@ class GoalTreeArea(QWidget):
                 focused=sub_id in active_path,
             )
 
-        for task in self._widget_goals():
-            block = self._goal_blocks.get(task.id)
+        for task in self._widget_tasks():
+            block = self._task_blocks.get(task.id)
             if block is not None:
-                goal_selected = (
+                task_selected = (
                     task.id == self._selected_task_id
                     and not self._selected_subtask_id
                 )
-                apply_goal_block_ui(
+                apply_task_block_ui(
                     block,
                     is_running=task.status == TaskStatus.ACTIVE,
-                    selected=goal_selected,
+                    selected=task_selected,
                     focused=bool(task.active_focus_path_ids()),
                 )
-                apply_goal_block_hover(
+                apply_task_block_hover(
                     block,
-                    hovered=task.id == self._hovered_goal_id,
+                    hovered=task.id == self._hovered_task_id,
                 )
 
     def _refresh_tree_labels(self, *, stats_only: bool = False) -> None:
         width_changed = False
-        for task in self._widget_goals():
+        for task in self._widget_tasks():
             editable = task.status == TaskStatus.ACTIVE
             active_path = task.active_focus_path_ids() if editable else frozenset()
 
             if not stats_only:
-                line = self._goal_root_lines.get(task.id)
+                line = self._task_root_lines.get(task.id)
                 if line is not None:
                     set_label_html(
                         line,
-                        format_goal_root_line_html(
+                        format_task_root_line_html(
                             task,
                             selected=(
                                 task.id == self._selected_task_id
@@ -637,7 +637,7 @@ class GoalTreeArea(QWidget):
                     if pin_html_label_width(line):
                         width_changed = True
 
-            for sub_key, sub_line in self._subgoal_line_labels.items():
+            for sub_key, sub_line in self._subtask_line_labels.items():
                 if not sub_key.startswith(f"{task.id}:"):
                     continue
                 sid = sub_key.split(":", 1)[1]
@@ -667,7 +667,7 @@ class GoalTreeArea(QWidget):
                     width_changed = True
 
         if width_changed:
-            self._sync_subgoals_container_geometry()
+            self._sync_subtasks_container_geometry()
 
     def _detail_earned_targets(self) -> tuple[float, float]:
         task = self.manager.get(self._selected_task_id)
@@ -696,26 +696,26 @@ class GoalTreeArea(QWidget):
                         if sub.is_container()
                         else sub.operations
                     )
-        set_label_html(self.goal_detail_ops, format_goal_ops_html(ops))
+        set_label_html(self.task_detail_ops, format_task_ops_html(ops))
         self.detail_gold_reel.set_amount(self._detail_currency.gold)
         self.detail_diamond_reel.set_amount(self._detail_currency.diamond)
 
     def kick_detail_currency(self) -> None:
         """开奖后追详情金/钻；换选中时由详情刷新 snap。"""
-        if not self.goal_detail_panel.isVisible():
+        if not self.task_detail_panel.isVisible():
             return
         gold, diamond = self._detail_earned_targets()
         self._detail_currency.step(gold, diamond, 0.0)
         self._paint_detail_ops_and_reels()
 
     def detail_needs_tick(self) -> bool:
-        if not self.goal_detail_panel.isVisible():
+        if not self.task_detail_panel.isVisible():
             return False
         gold, diamond = self._detail_earned_targets()
         return not self._detail_currency.caught_up(gold, diamond)
 
     def tick_detail_currency(self, dt: float) -> bool:
-        if not self.goal_detail_panel.isVisible():
+        if not self.task_detail_panel.isVisible():
             return False
         gold, diamond = self._detail_earned_targets()
         still = self._detail_currency.step(gold, diamond, dt)
@@ -724,13 +724,13 @@ class GoalTreeArea(QWidget):
         self.detail_diamond_reel.set_amount_scrolling(self._detail_currency.diamond)
         return still
 
-    def _refresh_goal_detail_stats_only(
+    def _refresh_task_detail_stats_only(
         self,
         *,
         since_gold: float = 0.0,
         since_diamond: float = 0.0,
     ) -> None:
-        if not self._selected_task_id or not self.goal_detail_panel.isVisible():
+        if not self._selected_task_id or not self.task_detail_panel.isVisible():
             return
         task = self.manager.get(self._selected_task_id)
         if task is None:
@@ -740,7 +740,7 @@ class GoalTreeArea(QWidget):
             sub = task.find_subtask(self._selected_subtask_id)
         self._paint_detail_ops_and_reels()
         set_label_html(
-            self.goal_detail_stats,
+            self.task_detail_stats,
             format_tree_detail_html(
                 task,
                 sub,
@@ -760,7 +760,7 @@ class GoalTreeArea(QWidget):
     ) -> None:
         """按键/计时后仅刷新统计文本，默认不重建按钮。"""
         self._refresh_tree_labels(stats_only=not allow_action_rebuild)
-        if not self._selected_task_id or not self.goal_detail_panel.isVisible():
+        if not self._selected_task_id or not self.task_detail_panel.isVisible():
             return
         task = self.manager.get(self._selected_task_id)
         if task is None:
@@ -770,35 +770,35 @@ class GoalTreeArea(QWidget):
             sub = task.find_subtask(self._selected_subtask_id)
         if (
             allow_action_rebuild
-            and goal_detail_actions_signature(task, sub)
-            != self._goal_detail_actions_sig
+            and task_detail_actions_signature(task, sub)
+            != self._task_detail_actions_sig
         ):
-            self._refresh_goal_detail_panel(
+            self._refresh_task_detail_panel(
                 since_gold=since_gold,
                 since_diamond=since_diamond,
             )
             return
-        self._refresh_goal_detail_stats_only(
+        self._refresh_task_detail_stats_only(
             since_gold=since_gold,
             since_diamond=since_diamond,
         )
 
-    def _on_goal_toggle_fold(self, task_id: str) -> None:
-        if task_id in self._expanded_goal_ids:
-            self._expanded_goal_ids.discard(task_id)
+    def _on_task_toggle_fold(self, task_id: str) -> None:
+        if task_id in self._expanded_task_ids:
+            self._expanded_task_ids.discard(task_id)
         else:
-            self._expanded_goal_ids.add(task_id)
+            self._expanded_task_ids.add(task_id)
         self._remember_tree_scroll_anchor(task_id)
         self._request_local_refresh()
 
     def _remember_tree_scroll_anchor(self, task_id: str) -> None:
         """记录被折叠/展开行的视口内纵坐标，重建后按此恢复滚动位置。"""
-        row = self._goal_root_rows.get(task_id)
+        row = self._task_root_rows.get(task_id)
         if row is None:
             self._tree_scroll_anchor = None
             return
         try:
-            y = row.mapTo(self.subgoals_scroll.viewport(), QPoint(0, 0)).y()
+            y = row.mapTo(self.subtasks_scroll.viewport(), QPoint(0, 0)).y()
         except RuntimeError:
             self._tree_scroll_anchor = None
             return
@@ -818,29 +818,29 @@ class GoalTreeArea(QWidget):
         QTimer.singleShot(0, lambda: self._apply_tree_scroll_anchor(task_id, vp_y))
 
     def _apply_tree_scroll_anchor(self, task_id: str, vp_y: int) -> None:
-        row = self._goal_root_rows.get(task_id)
+        row = self._task_root_rows.get(task_id)
         if row is None:
             return
         try:
-            now_y = row.mapTo(self.subgoals_scroll.viewport(), QPoint(0, 0)).y()
+            now_y = row.mapTo(self.subtasks_scroll.viewport(), QPoint(0, 0)).y()
         except RuntimeError:
             return
         delta = now_y - vp_y
         if delta == 0:
             return
-        vbar = self.subgoals_vbar
+        vbar = self.subtasks_vbar
         vbar.setValue(vbar.value() + delta)
 
     def _clear_tree_layout(self) -> None:
-        self._goal_root_rows.clear()
-        self._goal_root_lines.clear()
+        self._task_root_rows.clear()
+        self._task_root_lines.clear()
         self._subtask_blocks.clear()
-        self._goal_blocks.clear()
-        self._hovered_goal_id = ""
-        self._goal_detail_actions_sig = None
-        drain_layout_widgets(self.subgoals_layout)
+        self._task_blocks.clear()
+        self._hovered_task_id = ""
+        self._task_detail_actions_sig = None
+        drain_layout_widgets(self.subtasks_layout)
 
-    def _refresh_goal_detail_panel(
+    def _refresh_task_detail_panel(
         self,
         *,
         since_gold: float = 0.0,
@@ -848,22 +848,22 @@ class GoalTreeArea(QWidget):
     ) -> None:
         task_id = self._selected_task_id
         if not task_id:
-            self.goal_detail_panel.hide()
-            self._goal_detail_actions_sig = None
+            self.task_detail_panel.hide()
+            self._task_detail_actions_sig = None
             return
         task = self.manager.get(task_id)
         if task is None:
-            self.goal_detail_panel.hide()
-            self._goal_detail_actions_sig = None
+            self.task_detail_panel.hide()
+            self._task_detail_actions_sig = None
             return
 
-        self.goal_detail_panel.show()
+        self.task_detail_panel.show()
         sub: Subtask | None = None
         if self._selected_subtask_id:
             sub = task.find_subtask(self._selected_subtask_id)
 
         title_text = sub.title if sub is not None else task.title
-        set_label_text(self.goal_detail_title, title_text)
+        set_label_text(self.task_detail_title, title_text)
         key = f"{task.id}:{self._selected_subtask_id}"
         gold, diamond = self._detail_earned_targets()
         if key != self._detail_focus_key:
@@ -873,7 +873,7 @@ class GoalTreeArea(QWidget):
             self._detail_currency.step(gold, diamond, 0.0)
         self._paint_detail_ops_and_reels()
         set_label_html(
-            self.goal_detail_stats,
+            self.task_detail_stats,
             format_tree_detail_html(
                 task,
                 sub,
@@ -884,28 +884,28 @@ class GoalTreeArea(QWidget):
             ),
         )
 
-        actions_sig = goal_detail_actions_signature(task, sub)
-        if actions_sig == self._goal_detail_actions_sig:
+        actions_sig = task_detail_actions_signature(task, sub)
+        if actions_sig == self._task_detail_actions_sig:
             return
-        self._goal_detail_actions_sig = actions_sig
-        clear_layout(self.goal_detail_btn_lay)
+        self._task_detail_actions_sig = actions_sig
+        clear_layout(self.task_detail_btn_lay)
         if sub is None and task.status != TaskStatus.COMPLETED:
             if task.status == TaskStatus.PAUSED:
                 btn = QPushButton("开始运行")
-                btn.setObjectName("GoalResumeBtn")
+                btn.setObjectName("TaskResumeBtn")
                 btn.setCursor(Qt.PointingHandCursor)
                 btn.clicked.connect(
-                    lambda _c=False, tid=task.id: self._on_goal_resume(tid)
+                    lambda _c=False, tid=task.id: self._on_task_resume(tid)
                 )
-                self.goal_detail_btn_lay.addWidget(btn)
+                self.task_detail_btn_lay.addWidget(btn)
             elif task.status == TaskStatus.ACTIVE:
                 btn = QPushButton("暂停")
-                btn.setObjectName("GoalPauseBtn")
+                btn.setObjectName("TaskPauseBtn")
                 btn.setCursor(Qt.PointingHandCursor)
                 btn.clicked.connect(
                     lambda _c=False, tid=task.id: self._on_pause(tid)
                 )
-                self.goal_detail_btn_lay.addWidget(btn)
+                self.task_detail_btn_lay.addWidget(btn)
                 if task.subtasks and task.current_subtask() is None:
                     first_leaf = next(
                         (leaf for leaf in task.iter_leaves() if not leaf.done),
@@ -913,7 +913,7 @@ class GoalTreeArea(QWidget):
                     )
                     if first_leaf is not None:
                         btn_start = QPushButton("开始运行")
-                        btn_start.setObjectName("GoalResumeBtn")
+                        btn_start.setObjectName("TaskResumeBtn")
                         btn_start.setCursor(Qt.PointingHandCursor)
                         btn_start.setToolTip("聚焦第一个未完成的子任务")
                         leaf_tid = task.id
@@ -923,7 +923,7 @@ class GoalTreeArea(QWidget):
                                 self._on_sub_focus(tid, sid)
                             )
                         )
-                        self.goal_detail_btn_lay.addWidget(btn_start)
+                        self.task_detail_btn_lay.addWidget(btn_start)
 
             complete_style = (
                 "Primary" if task.status == TaskStatus.ACTIVE else "Ghost"
@@ -932,17 +932,17 @@ class GoalTreeArea(QWidget):
             btn_complete.setObjectName(complete_style)
             btn_complete.setCursor(Qt.PointingHandCursor)
             btn_complete.clicked.connect(
-                lambda _c=False, tid=task.id: self._on_goal_complete(tid)
+                lambda _c=False, tid=task.id: self._on_task_complete(tid)
             )
-            self.goal_detail_btn_lay.addWidget(btn_complete)
+            self.task_detail_btn_lay.addWidget(btn_complete)
 
             btn_del = QPushButton("删除")
             btn_del.setObjectName("Danger")
             btn_del.setCursor(Qt.PointingHandCursor)
             btn_del.clicked.connect(
-                lambda _c=False, tid=task.id: self._on_goal_delete(tid)
+                lambda _c=False, tid=task.id: self._on_task_delete(tid)
             )
-            self.goal_detail_btn_lay.addWidget(btn_del)
+            self.task_detail_btn_lay.addWidget(btn_del)
 
         elif (
             sub is not None
@@ -957,20 +957,20 @@ class GoalTreeArea(QWidget):
                 on_delete=lambda tid=task.id, s=sid: self._on_sub_delete(tid, s),
             )
             append_subtask_detail_actions(
-                self.goal_detail_btn_lay,
+                self.task_detail_btn_lay,
                 sub,
                 task_status=task.status,
                 current_id=task.current_subtask_id,
                 callbacks=callbacks,
             )
 
-        self.goal_detail_btn_lay.addStretch(1)
+        self.task_detail_btn_lay.addStretch(1)
 
         # 统一按钮高度：不同选中状态按钮组高度不同时，行高变化会改变
         # 详情面板的最小高度，进而把悬浮窗顶高
         row_h = self._detail_btn_row_height()
-        for i in range(self.goal_detail_btn_lay.count()):
-            item = self.goal_detail_btn_lay.itemAt(i)
+        for i in range(self.task_detail_btn_lay.count()):
+            item = self.task_detail_btn_lay.itemAt(i)
             if item is not None and isinstance(item.widget(), QPushButton):
                 item.widget().setFixedHeight(row_h)
 
@@ -986,7 +986,7 @@ class GoalTreeArea(QWidget):
     ) -> None:
         self._apply_tree_selection_chrome()
         self._refresh_tree_labels(stats_only=False)
-        self._refresh_goal_detail_panel(
+        self._refresh_task_detail_panel(
             since_gold=since_gold,
             since_diamond=since_diamond,
         )
@@ -1016,19 +1016,19 @@ class GoalTreeArea(QWidget):
                 ):
                     parent_id = sub.id
         self._sub_add_parent_id = parent_id
-        self._update_subgoal_add_hint()
+        self._update_subtask_add_hint()
 
-    def _make_goal_root_row(
+    def _make_task_root_row(
         self,
         task: Task,
         *,
         selected: bool = False,
     ) -> tuple[TreeRow, QLabel]:
-        return make_goal_root_row(
+        return make_task_root_row(
             task,
             selected=selected,
-            expanded=self._is_goal_expanded(task.id),
-            on_fold=lambda: self._on_goal_toggle_fold(task.id),
+            expanded=self._is_task_expanded(task.id),
+            on_fold=lambda: self._on_task_toggle_fold(task.id),
             on_select=lambda: self._on_tree_select(task.id),
             pin_label=True,
         )
@@ -1065,11 +1065,11 @@ class GoalTreeArea(QWidget):
     def _task_tree_structure_signature(self) -> tuple:
         """仅布局/结构相关字段；选中、聚焦、统计变化不触发整树重建。"""
         parts: list[tuple] = []
-        for task in self._widget_goals():
+        for task in self._widget_tasks():
             expanded = frozenset(self.manager.expanded_subtask_ids(task.id))
             sub_part = (
                 visible_subtask_structure(self.manager, task)
-                if self._is_goal_expanded(task.id)
+                if self._is_task_expanded(task.id)
                 else ()
             )
             parts.append((
@@ -1078,7 +1078,7 @@ class GoalTreeArea(QWidget):
                 expanded,
                 sub_part,
             ))
-        return (frozenset(self._expanded_goal_ids), tuple(parts))
+        return (frozenset(self._expanded_task_ids), tuple(parts))
 
     def _refresh_task_tree_section(
         self,
@@ -1087,7 +1087,7 @@ class GoalTreeArea(QWidget):
         since_diamond: float = 0.0,
     ) -> None:
         sig = self._task_tree_structure_signature()
-        rebuilt = sig != self._subgoal_structure_sig
+        rebuilt = sig != self._subtask_structure_sig
         if rebuilt:
             self._rebuild_task_tree(
                 since_gold=since_gold,
@@ -1108,13 +1108,13 @@ class GoalTreeArea(QWidget):
         active = self.state.active_task()
         focus_hint = ""
         if active is not None and active.status == TaskStatus.ACTIVE:
-            focus_hint = format_subgoals_focus_hint_html(active)
+            focus_hint = format_subtasks_focus_hint_html(active)
         if focus_hint:
-            self.subgoals_hint.setTextFormat(Qt.RichText)
-            set_label_html(self.subgoals_hint, focus_hint)
-            self.subgoals_hint.show()
+            self.subtasks_hint.setTextFormat(Qt.RichText)
+            set_label_html(self.subtasks_hint, focus_hint)
+            self.subtasks_hint.show()
         else:
-            self.subgoals_hint.hide()
+            self.subtasks_hint.hide()
 
         self._apply_tree_selection_chrome()
         self._refresh_task_ops_ui(
@@ -1122,7 +1122,7 @@ class GoalTreeArea(QWidget):
             since_diamond=since_diamond,
             allow_action_rebuild=True,
         )
-        self._sync_subgoals_container_geometry()
+        self._sync_subtasks_container_geometry()
 
     def _rebuild_task_tree(
         self,
@@ -1131,24 +1131,24 @@ class GoalTreeArea(QWidget):
         since_diamond: float = 0.0,
     ) -> None:
         self._clear_tree_layout()
-        self._subgoal_line_labels.clear()
+        self._subtask_line_labels.clear()
         self._tree_row_widgets.clear()
-        self._subgoal_structure_sig = None
+        self._subtask_structure_sig = None
 
-        goals = self._widget_goals()
-        if not goals:
-            self.subgoals_scroll.hide()
-            self.subgoals_hbar.hide()
-            self.subgoals_hint.hide()
-            self.subgoals_empty.setText("还没有任务")
-            self.subgoals_empty.show()
+        tasks = self._widget_tasks()
+        if not tasks:
+            self.subtasks_scroll.hide()
+            self.subtasks_hbar.hide()
+            self.subtasks_hint.hide()
+            self.subtasks_empty.setText("还没有任务")
+            self.subtasks_empty.show()
             return
 
-        self.subgoals_empty.hide()
-        self.subgoals_scroll.show()
+        self.subtasks_empty.hide()
+        self.subtasks_scroll.show()
 
         if self._selected_task_id:
-            if not any(t.id == self._selected_task_id for t in goals):
+            if not any(t.id == self._selected_task_id for t in tasks):
                 self._selected_task_id = ""
                 self._selected_subtask_id = ""
             elif self._selected_subtask_id:
@@ -1159,33 +1159,33 @@ class GoalTreeArea(QWidget):
         active = self.state.active_task()
         focus_hint = ""
         if active is not None and active.status == TaskStatus.ACTIVE:
-            focus_hint = format_subgoals_focus_hint_html(active)
+            focus_hint = format_subtasks_focus_hint_html(active)
         if focus_hint:
-            self.subgoals_hint.setTextFormat(Qt.RichText)
-            set_label_html(self.subgoals_hint, focus_hint)
-            self.subgoals_hint.show()
+            self.subtasks_hint.setTextFormat(Qt.RichText)
+            set_label_html(self.subtasks_hint, focus_hint)
+            self.subtasks_hint.show()
         else:
-            self.subgoals_hint.hide()
+            self.subtasks_hint.hide()
 
-        for task in goals:
+        for task in tasks:
             is_running = task.status == TaskStatus.ACTIVE
             editable = is_running
-            goal_expanded = self._is_goal_expanded(task.id)
+            task_expanded = self._is_task_expanded(task.id)
             root_selected = (
                 task.id == self._selected_task_id and not self._selected_subtask_id
             )
 
-            block, block_layout = make_goal_block()
+            block, block_layout = make_task_block()
 
-            root_row, root_line = self._make_goal_root_row(
+            root_row, root_line = self._make_task_root_row(
                 task,
                 selected=root_selected,
             )
-            self._goal_root_rows[task.id] = root_row
-            self._goal_root_lines[task.id] = root_line
+            self._task_root_rows[task.id] = root_row
+            self._task_root_lines[task.id] = root_line
             block_layout.addWidget(root_row)
 
-            if goal_expanded:
+            if task_expanded:
                 active_path = task.active_focus_path_ids() if editable else frozenset()
 
                 if not task.subtasks and is_running:
@@ -1203,7 +1203,7 @@ class GoalTreeArea(QWidget):
                             ),
                             is_current=sub.id in active_path,
                         )
-                        self._subgoal_line_labels[key] = line
+                        self._subtask_line_labels[key] = line
                         self._tree_row_widgets[key] = row
                         sub_selected = (
                             task.id == self._selected_task_id
@@ -1218,33 +1218,33 @@ class GoalTreeArea(QWidget):
                         self._subtask_blocks[key] = sub_block
                         block_layout.addWidget(indent_wrap)
 
-            self._goal_blocks[task.id] = block
-            self.subgoals_layout.addWidget(block, 0, Qt.AlignLeft)
+            self._task_blocks[task.id] = block
+            self.subtasks_layout.addWidget(block, 0, Qt.AlignLeft)
 
-        for task in goals:
-            block = self._goal_blocks.get(task.id)
+        for task in tasks:
+            block = self._task_blocks.get(task.id)
             if block is not None:
-                goal_selected = (
+                task_selected = (
                     task.id == self._selected_task_id
                     and not self._selected_subtask_id
                 )
-                apply_goal_block_ui(
+                apply_task_block_ui(
                     block,
                     is_running=task.status == TaskStatus.ACTIVE,
-                    selected=goal_selected,
+                    selected=task_selected,
                     focused=bool(task.active_focus_path_ids()),
                 )
 
-        for task_id, block in self._goal_blocks.items():
-            self._install_goal_hover_filters(block)
+        for task_id, block in self._task_blocks.items():
+            self._install_task_hover_filters(block)
 
-        self.subgoals_layout.addStretch(1)
-        self._subgoal_structure_sig = self._task_tree_structure_signature()
+        self.subtasks_layout.addStretch(1)
+        self._subtask_structure_sig = self._task_tree_structure_signature()
         self._apply_tree_selection_ui(
             since_gold=since_gold,
             since_diamond=since_diamond,
         )
-        self._sync_subgoals_container_geometry()
+        self._sync_subtasks_container_geometry()
         self._restore_tree_scroll_anchor()
         self._request_geometry_sync()
 
@@ -1258,7 +1258,7 @@ class GoalTreeArea(QWidget):
             self._reveal_subtask_path(task_id, subtask_id)
             self._request_state_sync()
 
-    def _confirm_subgoal_delete(self, sub: Subtask, *, has_rewards: bool) -> bool:
+    def _confirm_subtask_delete(self, sub: Subtask, *, has_rewards: bool) -> bool:
         if has_rewards:
             text = f"「{sub.title}」有未领取奖励，确定删除吗？"
         else:
@@ -1270,7 +1270,7 @@ class GoalTreeArea(QWidget):
             if active is not None:
                 self._selected_task_id = active.id
             else:
-                for task in self._widget_goals():
+                for task in self._widget_tasks():
                     if task.status != TaskStatus.COMPLETED:
                         self._selected_task_id = task.id
                         break
@@ -1281,19 +1281,19 @@ class GoalTreeArea(QWidget):
         elif self._selected_task_id:
             task = self.manager.get(self._selected_task_id)
             show_add = task is not None and task.status != TaskStatus.COMPLETED
-        self.subgoal_actions.setVisible(show_add)
+        self.subtask_actions.setVisible(show_add)
         if show_add:
-            self._update_subgoal_add_hint()
+            self._update_subtask_add_hint()
 
         if not self._selected_task_id:
-            self.goal_detail_panel.hide()
+            self.task_detail_panel.hide()
             return
         task = self.manager.get(self._selected_task_id)
         if task is None:
-            self.goal_detail_panel.hide()
+            self.task_detail_panel.hide()
             return
         since = self.state.since_roll
-        self._refresh_goal_detail_panel(
+        self._refresh_task_detail_panel(
             since_gold=since.gold,
             since_diamond=since.diamond,
         )
@@ -1305,7 +1305,7 @@ class GoalTreeArea(QWidget):
         self.manager.pause(task_id)
         self._request_state_sync()
 
-    def _on_goal_resume(self, task_id: str) -> None:
+    def _on_task_resume(self, task_id: str) -> None:
         t = self.manager.resume(task_id)
         if t is None or t.status != TaskStatus.ACTIVE:
             return
@@ -1316,17 +1316,17 @@ class GoalTreeArea(QWidget):
             self._reveal_subtask_path(task_id, sub.id)
         self._request_state_sync()
 
-    def _on_goal_complete(self, task_id: str) -> None:
-        if try_complete_goal(
+    def _on_task_complete(self, task_id: str) -> None:
+        if try_complete_task(
             self,
             self.manager,
             task_id,
-            before_slot=self.goal_completed.emit,
+            before_slot=self.task_completed.emit,
         ):
             self._request_state_sync()
 
-    def _on_goal_delete(self, task_id: str) -> None:
-        if try_delete_goal(self, self.manager, task_id):
+    def _on_task_delete(self, task_id: str) -> None:
+        if try_delete_task(self, self.manager, task_id):
             if self._selected_task_id == task_id:
                 self._selected_task_id = ""
                 self._selected_subtask_id = ""
@@ -1357,7 +1357,7 @@ class GoalTreeArea(QWidget):
                 self.manager,
                 task_id,
                 subtask_id,
-                before_slot=self.goal_completed.emit,
+                before_slot=self.task_completed.emit,
             ):
                 return
             self._request_state_sync()
@@ -1365,7 +1365,7 @@ class GoalTreeArea(QWidget):
         was_done = sub.done
         reward = self.manager.complete_and_claim_subtask(task_id, subtask_id)
         if not was_done and sub.done:
-            self.goal_completed.emit()
+            self.task_completed.emit()
         if reward is not None:
             self.subtask_claimed.emit(sub.title, reward)
         self._request_state_sync()
@@ -1378,14 +1378,14 @@ class GoalTreeArea(QWidget):
         if sub is None:
             return
         if subtree_has_unclaimed(sub):
-            if not self._confirm_subgoal_delete(sub, has_rewards=True):
+            if not self._confirm_subtask_delete(sub, has_rewards=True):
                 return
         elif not sub.done and (
             sub.pending_rewards
             or sub.rollup_operations() > 0
             or sub.children
         ):
-            if not self._confirm_subgoal_delete(sub, has_rewards=False):
+            if not self._confirm_subtask_delete(sub, has_rewards=False):
                 return
         if not self.manager.delete_subtask(task_id, subtask_id):
             return
@@ -1393,37 +1393,37 @@ class GoalTreeArea(QWidget):
             self._selected_subtask_id = ""
         if self._sub_add_parent_id == subtask_id:
             self._sub_add_parent_id = None
-            self._update_subgoal_add_hint()
+            self._update_subtask_add_hint()
         self._request_state_sync()
 
-    def _update_subgoal_add_hint(self) -> None:
+    def _update_subtask_add_hint(self) -> None:
         self.sub_add_btn.setText("添加")
         if self._sub_add_parent_id:
-            task = self._subgoal_target_task()
+            task = self._subtask_target_task()
             parent = task.find_subtask(self._sub_add_parent_id) if task else None
             if parent is not None:
                 title = f"正在向「{parent.title}」添加子任务"
-                self.subgoal_add_title.setText(title)
-                self.subgoal_add_title.setToolTip(title)
-                self.subgoal_input.setPlaceholderText(f"添加到「{parent.title}」下…")
+                self.subtask_add_title.setText(title)
+                self.subtask_add_title.setToolTip(title)
+                self.subtask_input.setPlaceholderText(f"添加到「{parent.title}」下…")
                 return
             self._sub_add_parent_id = None
-        task = self._subgoal_target_task()
+        task = self._subtask_target_task()
         if task is not None:
             title = f"正在向「{task.title}」添加子任务"
-            self.subgoal_add_title.setText(title)
-            self.subgoal_add_title.setToolTip(title)
-            self.subgoal_input.setPlaceholderText(f"添加到「{task.title}」下…")
+            self.subtask_add_title.setText(title)
+            self.subtask_add_title.setToolTip(title)
+            self.subtask_input.setPlaceholderText(f"添加到「{task.title}」下…")
             return
-        self.subgoal_add_title.setText("添加子任务")
-        self.subgoal_add_title.setToolTip("")
-        self.subgoal_input.setPlaceholderText("子任务标题…")
+        self.subtask_add_title.setText("添加子任务")
+        self.subtask_add_title.setToolTip("")
+        self.subtask_input.setPlaceholderText("子任务标题…")
 
     def _on_subtask_min_changed(self, value: int) -> None:
         self.state.settings["subtask_default_target_minutes"] = max(1, int(value))
         save_state(self.state)
 
-    def _subgoal_target_task(self) -> Task | None:
+    def _subtask_target_task(self) -> Task | None:
         """添加子任务所作用的任务：优先当前选中，否则进行中任务。"""
         if self._selected_task_id:
             task = self.manager.get(self._selected_task_id)
@@ -1431,14 +1431,14 @@ class GoalTreeArea(QWidget):
                 return task
         return self.state.active_task()
 
-    def _on_add_subgoal(self) -> None:
-        task = self._subgoal_target_task()
+    def _on_add_subtask(self) -> None:
+        task = self._subtask_target_task()
         if task is None:
             return
-        title = self.subgoal_input.text().strip()
+        title = self.subtask_input.text().strip()
         if not title:
             return
-        target_minutes = self.subgoal_min_spin.value()
+        target_minutes = self.subtask_min_spin.value()
         self.state.settings["subtask_default_target_minutes"] = target_minutes
         sub = self.manager.add_subtask(
             task.id,
@@ -1451,12 +1451,12 @@ class GoalTreeArea(QWidget):
         self._selected_task_id = task.id
         self._selected_subtask_id = sub.id
         self._reveal_subtask_path(task.id, sub.id)
-        self.subgoal_input.clear()
+        self.subtask_input.clear()
         self._sub_add_parent_id = None
-        self._update_subgoal_add_hint()
+        self._update_subtask_add_hint()
         self._request_state_sync()
 
-    def _on_add_goal(self) -> None:
+    def _on_add_task(self) -> None:
         title, ok = QInputDialog.getText(self, "新建任务", "任务标题：")
         if not ok:
             return
@@ -1473,7 +1473,7 @@ class GoalTreeArea(QWidget):
         since_gold: float,
         since_diamond: float,
     ) -> None:
-        self._sync_expanded_goals(active)
+        self._sync_expanded_tasks(active)
         self._refresh_task_tree_section(
             since_gold=since_gold,
             since_diamond=since_diamond,

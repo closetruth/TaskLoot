@@ -27,7 +27,7 @@ def _confirm_unclaimed(parent: QWidget, count: int) -> bool:
     )
 
 
-def try_complete_goal(
+def try_complete_task(
     parent: QWidget,
     manager: TaskManager,
     task_id: str,
@@ -108,7 +108,7 @@ def try_complete_subtask_group(
     return True
 
 
-def try_delete_goal(parent: QWidget, manager: TaskManager, task_id: str) -> bool:
+def try_delete_task(parent: QWidget, manager: TaskManager, task_id: str) -> bool:
     """尝试删除任务；用户确认并删除后返回 True。"""
     task = manager.get(task_id)
     if task is None:
