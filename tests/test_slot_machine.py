@@ -421,9 +421,14 @@ class SlowdownTests(unittest.TestCase):
         from src.ui.slot_machine import _ReelWidget
 
         def frames(suspense_sym):
+            from src.ui.slot_machine import _SPIN_ACCEL_MS
+
             reel = _ReelWidget()
             reel._offset = 0.0
             reel.start_spin()
+            # 实际玩法在满速后才能按停：低速时刹车距离不足会触发时长下限。
+            reel._spin_elapsed_ms = _SPIN_ACCEL_MS
+            reel._speed_scale = 1.0
             reel.stop_at(1, suspense_sym=suspense_sym)
             count = 0
             for _ in range(4000):
@@ -596,7 +601,7 @@ class SlotMachineDialogTests(_SfxInjection):
         dlg.close()
 
     def test_no_auto_stop_without_press(self):
-        """不按「停」就不揭晓（兜底 30 秒，测试只等 2.5 秒）。"""
+        """不按「停」就不揭晓（兜底 10 秒，测试只等 2.5 秒）。"""
         dlg = _make_dialog(Reward(gold=1.0), result=(0, 0, 0))
         _pump(2500)
         self.assertFalse(dlg._result_shown, "未按停时不应自动揭晓")
@@ -608,7 +613,7 @@ class SlotMachineDialogTests(_SfxInjection):
         dlg.close()
 
     def test_fallback_timer_is_armed(self):
-        """兜底 30 秒计时器已挂上，防止模态窗无限卡住。"""
+        """兜底 10 秒计时器已挂上，防止模态窗无限卡住。"""
         dlg = _make_dialog(Reward(), result=(0, 0, 0))
         self.assertTrue(dlg._stop_timers, "应有兜底计时器")
         self.assertTrue(any(t.isActive() for t in dlg._stop_timers))

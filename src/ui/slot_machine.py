@@ -190,8 +190,8 @@ _GRANT_URL = "http://127.0.0.1:8765/grant"
 _GRANT_TIMEOUT = 2.0
 
 _TICK_MS = 16             # 60fps 连续滚动
-_SPIN_CELLS_PER_SEC = 18.0  # 满速滚动速度（格/秒），加速段升到它、刹车段从它回落
-_AUTO_STOP_FALLBACK_MS = 30000  # 不按「停」时的兜底：30 秒自动停轴，防止模态卡死
+_SPIN_CELLS_PER_SEC = 9.0  # 满速滚动速度（格/秒），加速段升到它、刹车段从它回落
+_AUTO_STOP_FALLBACK_MS = 10000  # 不按「停」时的兜底：10 秒自动停轴，防止模态卡死
 _REEL_W = 76
 _REEL_H = 108
 _VISIBLE_ROWS = 3         # 每轴可见 3 格，中心行为准
@@ -207,9 +207,9 @@ _DRUM_HOUSING = "#0d0e14"  # 嵌框底色（比卡片更暗）→ 白鼓像从�
 _DRUM_SHADOW_DEPTH = 0.45  # 暗角高度占格高比例（参考 15px/200px ≈ 0.075 起渐隐）
 _DRUM_SHADOW_ALPHA = 110   # 暗角最深处的黑 alpha（0..255，参考 0.2+0.3 叠加）
 
-# 停轴时长与 Vue 版一致：三轴同帧起刹，落定时长依次 4s / 5s / 6s。
+# 三轴同帧起刹，落定时长依次 1s / 2s / 3s。
 # 距离由时长反推（见 _stop_min_dist），速度曲线见 _step_for_remaining。
-_REEL_STOP_MS = (4000.0, 5000.0, 6000.0)
+_REEL_STOP_MS = (1000.0, 2000.0, 3000.0)
 # 悬念轴（前两轴同号）：在第三轴时长基础上再拉长，营造"差一点"的拖拽感。
 _SUSPENSE_STOP_SCALE = {
     _SYM_NOTE:    1.15,
@@ -218,10 +218,10 @@ _SUSPENSE_STOP_SCALE = {
     _SYM_POINT:   1.25,
 }
 _NORMAL_STEP = _SPIN_CELLS_PER_SEC * _TICK_MS / 1000.0  # 满速每帧步长
-# 起步加速段：与减速段同一套节奏（第一轴 4s），速度按 S 曲线（3t²-2t³）
-# 从 0 平滑升到满速。两端导数为 0，没有"突然开始/突然到顶"的硬拐点，
-# 观感与减速段对称：慢慢起转 → 匀速 → 慢慢刹停。
-_SPIN_ACCEL_MS = _REEL_STOP_MS[0]
+# 起步加速段：速度按 S 曲线（3t²-2t³）从 0 平滑升到满速，耗时 1s。
+# 两端导数为 0，没有"突然开始/突然到顶"的硬拐点。
+# 注意不要绑定到 _REEL_STOP_MS[0]：第一轴刹车时长缩短后起转时长应保持独立。
+_SPIN_ACCEL_MS = 1000.0
 # 加速途中按「停」时刹车起始速度的下限（占满速比例）：
 # 加速刚开始就按停不会有速度可减，兜一个低速下限，避免刹车从 0 起步卡死。
 _SPIN_ACCEL_MIN_V0 = 0.35
@@ -280,7 +280,7 @@ _SUSPENSE_HEARTBEAT = {
 
 
 def _stop_duration_ms(reel_index: int, suspense_sym: Optional[int]) -> float:
-    """该轴落定总时长（毫秒）：三轴 4s/5s/6s，悬念轴再按符号放大。"""
+    """该轴落定总时长（毫秒）：三轴 1s/2s/3s，悬念轴再按符号放大。"""
     base = _REEL_STOP_MS[min(reel_index, len(_REEL_STOP_MS) - 1)]
     if suspense_sym is None:
         return base
@@ -576,7 +576,7 @@ class _ReelWidget(QWidget):
     ) -> None:
         """从当前 offset 往后找 symbol 格作为停点（整格对齐），并预留减速距离。
 
-        duration_ms 决定整段落定耗时（默认按轴序号 4s/5s/6s，悬念轴再放大），
+        duration_ms 决定整段落定耗时（默认按轴序号 1s/2s/3s，悬念轴再放大），
         停点距离按满速反推（恒减速度 D = v_max*T/2），预留足够刹车空间；
         刹车实际从按停时的速度起算（见 _stop_v0），因此时长精确、速度连续。
         查找优先级：带 graze 且够远 → 带 graze（保近失画面）→ 够远 → 最近一格。
